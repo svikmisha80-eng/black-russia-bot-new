@@ -9,7 +9,7 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Cont
 
 TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL = os.getenv("CHANNEL", "@promo_blackru")
-ONLINE_URL = "https://livegg.io/mobile/black-russia/live/"
+ONLINE_URL = "https://api.blackrussia.online/servers.json"
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
