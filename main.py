@@ -15,7 +15,7 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
 
 def fetch_servers():
-    url = http://api.blackrussia.online/servers.json
+    url = url = "http://api.blackrussia.online/servers.json"
 
     response = requests.get(
         url,
