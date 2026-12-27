@@ -15,48 +15,55 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
 
 def fetch_servers():
+    url = "https://api.blackrussia.online/servers.json"
+
     response = requests.get(
-        ONLINE_URL,
+        url,
         timeout=30,
         headers={"User-Agent": "Mozilla/5.0"}
     )
     response.raise_for_status()
+    data = response.json()
 
-    soup = BeautifulSoup(response.text, "html.parser")
     found = []
     seen = set()
 
-    for link in soup.find_all("a", href=True):
-        label = link.get_text(" ", strip=True)
-        label = label.replace("\u202f", " ").replace("\u00a0", " ")
+    def scan(obj):
+        if isinstance(obj, dict):
+            name = obj.get("name")
+            online = obj.get("online")
+            capacity = obj.get("maxplayers")
 
-        match = re.match(
-            r"^([A-Za-zА-Яа-яЁё0-9 _.-]{2,35}?)\s+"
-            r"([\d ]+)\s*/\s*([\d ]+)",
-            label
-        )
+            if name is not None and online is not None and capacity is not None:
+                try:
+                    online = int(online)
+                    capacity = int(capacity)
 
-        if not match:
-            continue
+                    if capacity > 0 and 0 <= online <= capacity:
+                        key = str(name).strip().lower()
 
-        name, online_text, capacity_text = match.groups()
-        online = int(online_text.replace(" ", ""))
-        capacity = int(capacity_text.replace(" ", ""))
-        name = name.strip()
+                        if key and key not in seen:
+                            seen.add(key)
+                            found.append((str(name).strip(), online, capacity))
+                except (ValueError, TypeError):
+                    pass
 
-        if capacity <= 0 or online > capacity:
-            continue
+            for value in obj.values():
+                scan(value)
 
-        if name.lower() not in seen:
-            seen.add(name.lower())
-            found.append((name, online, capacity))
+        elif isinstance(obj, list):
+            for item in obj:
+                scan(item)
+
+    scan(data)
 
     if len(found) < 10:
         raise RuntimeError(
-            f"Найдено только {len(found)} серверов"
+            f"API вернул только {len(found)} серверов"
         )
 
     return found
+
 def menu():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🌐 Онлайн серверов", callback_data="online")],
