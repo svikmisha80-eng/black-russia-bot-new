@@ -15,32 +15,48 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
 
 def fetch_servers():
-    response = requests.get(ONLINE_URL, timeout=20, headers={"User-Agent": "Mozilla/5.0"})
-    response.raise_for_status()
-    soup = BeautifulSoup(response.text, "html.parser")
-    text = soup.get_text(" ", strip=True)
-    # LiveGG groups thousands with spaces, e.g. "1 500 / 1 500".
-    text = text.replace("\u202f", " ").replace("\u00a0", " ")
-    number = r"(?:\d{1,3}(?:\s\d{3})|\d{1,5})"
-    pattern = re.compile(
-        rf"([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9 _.-]{{1,35}}?)\s+"
-        rf"({number})\s*/\s*({number})"
+    response = requests.get(
+        ONLINE_URL,
+        timeout=30,
+        headers={"User-Agent": "Mozilla/5.0"}
     )
-    found, seen = [], set()
-    for name, online_text, capacity_text in pattern.findall(text):
+    response.raise_for_status()
+
+    soup = BeautifulSoup(response.text, "html.parser")
+    found = []
+    seen = set()
+
+    for link in soup.find_all("a", href=True):
+        label = link.get_text(" ", strip=True)
+        label = label.replace("\u202f", " ").replace("\u00a0", " ")
+
+        match = re.match(
+            r"^([A-Za-zА-Яа-яЁё0-9 _.-]{2,35}?)\s+"
+            r"([\d ]+)\s*/\s*([\d ]+)",
+            label
+        )
+
+        if not match:
+            continue
+
+        name, online_text, capacity_text = match.groups()
         online = int(online_text.replace(" ", ""))
         capacity = int(capacity_text.replace(" ", ""))
-        name = " ".join(name.split()).strip(" -|:")
-        if not name or capacity <= 0 or online > capacity:
-            continue
-        key = name.lower()
-        if key not in seen:
-            seen.add(key)
-            found.append((name, online, capacity))
-    if len(found) < 10:
-        raise RuntimeError(f"LiveGG parser found only {len(found)} servers")
-    return found
+        name = name.strip()
 
+        if capacity <= 0 or online > capacity:
+            continue
+
+        if name.lower() not in seen:
+            seen.add(name.lower())
+            found.append((name, online, capacity))
+
+    if len(found) < 10:
+        raise RuntimeError(
+            f"Найдено только {len(found)} серверов"
+        )
+
+    return found
 def menu():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🌐 Онлайн серверов", callback_data="online")],
