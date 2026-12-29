@@ -464,14 +464,14 @@ async def show_contest_review(message, context):
     scheduled_at = context.user_data.get("contest_scheduled_at")
     publish_line = f"\n🗓 Публикация: {datetime.fromisoformat(scheduled_at).astimezone(ZoneInfo('Europe/Moscow')).strftime('%d.%m.%Y в %H:%M')} (МСК)" if scheduled_at else "\n🗓 Публикация: сразу"
     review = (
-        "Внимательно перепроверьте конкурс\\n\\n" +
-        f"🎁 Название: <b>{html.escape(pending['title'])}</b>\\n"
-        f"🏆 Приз: <b>{html.escape(pending['prize'])}</b>\\n"
+        "Внимательно перепроверьте конкурс\n\n" +
+        f"🎁 Название: <b>{html.escape(pending['title'])}</b>\n"
+        f"🏆 Приз: <b>{html.escape(pending['prize'])}</b>\n"
         f"📢 Канал: <b>{html.escape(pending['publish'])}</b>" + publish_line +
-        f"\\n\\n{end_line}" +
-        f"\\n\\n📩 Количество победителей: {pending['winners']}" +
-        f"\\n\\n🧃 <b>Кнопка участия: {placement_label}.</b> Поменять место кнопки можно кнопкой «Расположение кнопки» ниже." +
-        f"\\n\\n🛡 Капча: {'включена' if captcha else 'выключена'}"
+        f"\n\n{end_line}" +
+        f"\n\n📩 Количество победителей: {pending['winners']}" +
+        f"\n\n🧃 <b>Кнопка участия: {placement_label}.</b> Поменять место кнопки можно кнопкой «Расположение кнопки» ниже." +
+        f"\n\n🛡 Капча: {'включена' if captcha else 'выключена'}"
     )
     await message.reply_text(review, parse_mode="HTML", reply_markup=InlineKeyboardMarkup([
         [InlineKeyboardButton(f"1️⃣ Расположение кнопки: {placement_label}", callback_data="contest_review_toggle_place")],
