@@ -44,6 +44,9 @@ async def subscribed(context, user_id):
     except Exception:
         return False
 
+def back_menu():
+    return InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Вернуться в меню", callback_data="back_menu")]])
+
 def menu():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("👤 Профиль", callback_data="profile"),
@@ -115,6 +118,16 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.answer()
     user = q.from_user
     ensure_user(user)
+    if q.data == "back_menu":
+        conn = db()
+        banner = conn.execute("SELECT value FROM settings WHERE key='welcome_photo'").fetchone()
+        conn.close()
+        caption = "⭐ Black Russia Stars\nЗарабатывай награды, приглашая друзей!"
+        if banner:
+            await q.message.reply_photo(photo=banner[0], caption=caption, reply_markup=menu())
+        else:
+            await q.message.reply_text(caption, reply_markup=menu())
+        return
     if q.data == "check_sub":
         if await subscribed(context, user.id):
             await q.edit_message_text("✅ Подписка подтверждена! Открой /start", reply_markup=menu())
@@ -130,18 +143,18 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         banner = conn.execute("SELECT value FROM settings WHERE key='profile_photo'").fetchone()
         caption = f"👤 Профиль Black Russia Stars\n\n🆔 ID: {user.id}\n👤 Ник: @{user.username or 'не задан'}\n⭐ Баланс: {row[0]}\n👥 Приглашено: {row[1]}"
         if banner:
-            await q.message.reply_photo(photo=banner[0], caption=caption)
+            await q.message.reply_photo(photo=banner[0], caption=caption, reply_markup=back_menu())
         else:
-            await q.message.reply_text(caption)
+            await q.message.reply_text(caption, reply_markup=back_menu())
     elif q.data == "ref":
         link = f"https://t.me/{context.bot.username}?start=ref{user.id}"
-        await q.message.reply_text(f"🔗 Твоя реферальная ссылка:\n{link}\n\n⭐ За каждых 2 новых пользователей начисляется 1 звезда.")
+        await q.message.reply_text(f"🔗 Твоя реферальная ссылка:\n{link}\n\n⭐ За каждых 2 новых пользователей начисляется 1 звезда.", reply_markup=back_menu())
     elif q.data == "rating":
         top = conn.execute("SELECT username, invited FROM users ORDER BY invited DESC LIMIT 10").fetchall()
         text = "🏆 ТОП приглашений\n\n" + "\n".join(f"{i+1}. {name or 'User'} — {count}" for i, (name, count) in enumerate(top))
-        await q.message.reply_text(text)
+        await q.message.reply_text(text, reply_markup=back_menu())
     elif q.data == "withdraw":
-        await q.message.reply_text("💸 Для вывода награды напиши администратору и укажи тип награды (Telegram Stars или Black Coin), сумму и реквизиты. Автоматический вывод подключим отдельно.")
+        await q.message.reply_text("💸 Для вывода награды напиши администратору и укажи тип награды (Telegram Stars или Black Coin), сумму и реквизиты. Автоматический вывод подключим отдельно.", reply_markup=back_menu())
         if ADMIN_ID:
             await context.bot.send_message(ADMIN_ID, f"Пользователь {user.id} запросил инструкцию по выводу.")
     conn.close()
