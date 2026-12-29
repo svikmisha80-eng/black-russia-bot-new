@@ -18,6 +18,9 @@ log = logging.getLogger(__name__)
 def db():
     conn = sqlite3.connect(DB_PATH)
     conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    conn.execute("""CREATE TABLE IF NOT EXISTS giveaways (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, prize TEXT NOT NULL, winners INTEGER NOT NULL, channel TEXT NOT NULL, created_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_channels (giveaway_id INTEGER NOT NULL, channel TEXT NOT NULL, UNIQUE(giveaway_id, channel))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_entries (giveaway_id INTEGER NOT NULL, user_id INTEGER NOT NULL, UNIQUE(giveaway_id, user_id))""")
 
 # Giveaway feature: admin setup, sponsor channel membership checks, participant registry
     conn.execute("""CREATE TABLE IF NOT EXISTS users (
