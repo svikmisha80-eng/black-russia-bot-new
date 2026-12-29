@@ -4,7 +4,7 @@ import asyncio
 import sqlite3
 import random
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
@@ -181,7 +181,22 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if q.data == "contest_publish_schedule":
         context.user_data["awaiting_contest_schedule"] = True
-        await q.message.reply_text("🗓 Отправь дату и время по Москве: ДД.ММ.ГГГГ ЧЧ:ММ.\nНапример: 31.12.2026 18:30")
+        moscow_now = datetime.now(ZoneInfo("Europe/Moscow"))
+        examples = [
+            (timedelta(minutes=10), "через 10 минут"),
+            (timedelta(hours=1), "через час"),
+            (timedelta(days=1), "через день"),
+            (timedelta(days=7), "через неделю"),
+        ]
+        example_lines = "\\n".join(
+            f"{(moscow_now + delta).strftime('%d.%m.%Y %H:%M')} — {label}"
+            for delta, label in examples
+        )
+        await q.message.reply_text(
+            "🗓 Отправь дату и время публикации по Москве в формате ДД.ММ.ГГГГ ЧЧ:ММ.\\n\\n"
+            "Примеры:\\n" + example_lines +
+            "\\n\\nВведи дату и время одним сообщением. Публикация будет выполнена автоматически."
+        )
         return
     if q.data.startswith("contest_publish_"):
         channel_id = q.data.removeprefix("contest_publish_")
