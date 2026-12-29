@@ -466,6 +466,26 @@ async def ask_contest_end_mode(message):
         [InlineKeyboardButton("👥 По кол-ву участников", callback_data="contest_end_by_participants")]
     ]))
 
+async def continue_contest_after_end(message, context):
+    title = context.user_data.get("contest_title")
+    prize = context.user_data.get("contest_prize_draft")
+    publish = context.user_data.get("contest_publish_channel")
+    winners = context.user_data.get("contest_winners")
+    if title and prize and publish and winners:
+        checks = list(dict.fromkeys([publish] + context.user_data.get("contest_extra_channels", [])))
+        context.user_data["contest_pending"] = {
+            "title": title, "prize": prize, "winners": winners,
+            "publish": publish, "checks": ",".join(checks)
+        }
+        context.user_data["awaiting_contest_prize"] = False
+        context.user_data.pop("contest_prize_draft", None)
+        context.user_data["contest_button_placement"] = "classic"
+        context.user_data.setdefault("contest_captcha_enabled", False)
+        await show_contest_review(message, context)
+        return
+    context.user_data["awaiting_contest_title"] = True
+    await message.reply_text("📝 Напиши название конкурса:")
+
 async def show_contest_review(message, context):
     pending = context.user_data.get("contest_pending")
     if not pending:
@@ -515,8 +535,9 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
         context.user_data["contest_end_at"] = end_at.isoformat()
         context.user_data["contest_target_participants"] = None
         context.user_data["awaiting_contest_end_time"] = False
-        context.user_data["awaiting_contest_title"] = True
-        await message.reply_text("✅ Время завершения сохранено.\n\n📝 Напиши название конкурса:")
+        context.user_data["awaiting_contest_title"] = False
+        await message.reply_text("✅ Время завершения сохранено.")
+        await continue_contest_after_end(message, context)
         return
     if context.user_data.get("awaiting_contest_end_participants"):
         try:
@@ -529,8 +550,9 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
         context.user_data["contest_target_participants"] = target
         context.user_data["contest_end_at"] = None
         context.user_data["awaiting_contest_end_participants"] = False
-        context.user_data["awaiting_contest_title"] = True
-        await message.reply_text("✅ Количество участников сохранено.\n\n📝 Напиши название конкурса:")
+        context.user_data["awaiting_contest_title"] = False
+        await message.reply_text("✅ Количество участников сохранено.")
+        await continue_contest_after_end(message, context)
         return
     if context.user_data.get("awaiting_contest_title"):
         if not message.text or message.text.startswith("/"):
@@ -556,7 +578,18 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
         publish = context.user_data.get("contest_publish_channel")
         winners = context.user_data.get("contest_winners")
         if not publish or not winners:
-            await message.reply_text("⛔ Не найдены канал публикации или количество победителей. Начни создание конкурса заново.")
+            context.user_data["contest_prize_draft"] = prize
+            context.user_data["awaiting_contest_prize"] = False
+            if not winners:
+                context.user_data["awaiting_contest_winners"] = True
+                await message.reply_text("🍍 Сколько победителей выбрать боту? Отправь число от 1 до 100. Название и приз уже сохранены.")
+            else:
+                conn = db()
+                saved = conn.execute("SELECT id, title FROM saved_channels WHERE user_id=? ORDER BY title COLLATE NOCASE", (update.effective_user.id,)).fetchall()
+                conn.close()
+                rows = [[InlineKeyboardButton(f"📢 {title}", callback_data=f"contest_publish_{channel_id}")] for channel_id, title in saved]
+                rows.append([InlineKeyboardButton("➕ Добавить канал", callback_data="contest_add_publish_channel")])
+                await message.reply_text("📢 Выбери канал публикации. Название, приз и победители уже сохранены:", reply_markup=InlineKeyboardMarkup(rows))
             return
         checks = list(dict.fromkeys([publish] + context.user_data.get("contest_extra_channels", [])))
         context.user_data["contest_pending"] = {
@@ -841,7 +874,7 @@ async def finalize_contest(update, context, pending, placement):
             "contest_pending", "contest_button_text", "contest_publish_channel",
             "contest_publish_title", "contest_scheduled_at", "contest_end_at",
             "contest_target_participants", "contest_captcha_enabled",
-            "contest_button_placement", "contest_winners", "contest_title",
+            "contest_button_placement", "contest_winners", "contest_title", "contest_prize_draft",
             "contest_saving", "awaiting_contest_end_time",
             "awaiting_contest_end_participants", "awaiting_contest_title",
             "awaiting_contest_prize"
