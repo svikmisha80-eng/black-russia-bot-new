@@ -469,13 +469,13 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "SELECT user_id, username, invited FROM users WHERE invited > 0 ORDER BY invited DESC, user_id ASC"
         ).fetchall()
         if not top:
-            text = "🏆 Рейтинг приглашений\\n\\nПока никто не пригласил подтверждённых пользователей."
+            text = "🏆 Рейтинг приглашений\n\nПока никто не пригласил подтверждённых пользователей."
         else:
             lines = []
             for i, (uid, name, count) in enumerate(top, 1):
                 display_name = name or "Без username"
                 lines.append(f"{i}. {html.escape(display_name)} (ID: {uid}) — {count} приглашённых")
-            text = "🏆 Рейтинг приглашений\\n\\n" + "\\n".join(lines) + "\\n\\n📊 Учитываются только уникальные пользователи, которые перешли по реферальной ссылке и подтвердили подписку."
+            text = "🏆 Рейтинг приглашений\n\n" + "\n".join(lines) + "\n\n📊 Учитываются только уникальные пользователи, которые перешли по реферальной ссылке и подтвердили подписку."
         await q.message.reply_text(text, parse_mode="HTML", reply_markup=back_menu())
     elif q.data == "withdraw":
         if row[0] < 15:
