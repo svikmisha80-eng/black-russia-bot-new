@@ -230,16 +230,16 @@ async def process_giveaway_join(q, context, user, lot_id):
         share_url = f"https://t.me/share/url?url={quote(referral_link, safe='')}&text={quote(invite_text, safe='')}"
         channel_link = channel_url(CHANNEL)
         ticket_note = (
-            f"\\n🎟 Твои билеты в этом конкурсе: {total_tickets} "
+            f"\n🎟 Твои билеты в этом конкурсе: {total_tickets} "
             f"(включая {extra_tickets} дополнительных за приглашения)."
             if extra_tickets
-            else "\\n🎟 Сейчас у тебя 1 билет. Пригласи ещё 2 друзей, чтобы получить дополнительный!"
+            else "\n🎟 Сейчас у тебя 1 билет. Пригласи ещё 2 друзей, чтобы получить дополнительный!"
         )
         invite_keyboard = InlineKeyboardMarkup([
             [InlineKeyboardButton("👥 Пригласить друзей", url=share_url)],
             [InlineKeyboardButton("📢 Перейти в канал", url=channel_link)],
         ])
-        await send_private("Ты участвуешь в конкурсе! 🎉" + ticket_note + f"\\n\\n🔗 Твоя реферальная ссылка:\\n{referral_link}", reply_markup=invite_keyboard)
+        await send_private("Ты участвуешь в конкурсе! 🎉" + ticket_note + f"\n\n🔗 Твоя реферальная ссылка:\n{referral_link}", reply_markup=invite_keyboard)
     else:
         await send_private("Ты уже участвуешь в этом конкурсе. Удачи! 🍀")
     if added:
