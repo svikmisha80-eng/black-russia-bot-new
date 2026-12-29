@@ -3,7 +3,7 @@ import logging
 import sqlite3
 from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
 TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL = os.getenv("CHANNEL", "@BlackRussiaStars")
@@ -17,6 +17,7 @@ log = logging.getLogger(__name__)
 
 def db():
     conn = sqlite3.connect(DB_PATH)
+    conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     conn.execute("""CREATE TABLE IF NOT EXISTS users (
         user_id INTEGER PRIMARY KEY, username TEXT, balance INTEGER NOT NULL DEFAULT 0,
         invited INTEGER NOT NULL DEFAULT 0, referrer INTEGER, joined_at TEXT
@@ -77,11 +78,34 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("📢 Подписаться на канал", url=f"https://t.me/{CHANNEL.lstrip('@')}")],
             [InlineKeyboardButton("✅ Проверить подписку", callback_data="check_sub")]
         ])
-        await update.message.reply_text(
-            "⭐ Добро пожаловать в Black Russia Stars!\n\nПодпишись на канал, чтобы пользоваться ботом.",
-            reply_markup=keyboard)
+        conn = db()
+        banner = conn.execute("SELECT value FROM settings WHERE key='welcome_photo'").fetchone()
+        conn.close()
+        caption = "⭐ Добро пожаловать в Black Russia Stars!\n\nПодпишись на канал, чтобы пользоваться ботом."
+        if banner:
+            await update.message.reply_photo(photo=banner[0], caption=caption, reply_markup=keyboard)
+        else:
+            await update.message.reply_text(caption, reply_markup=keyboard)
         return
-    await update.message.reply_text("⭐ Black Russia Stars\nЗарабатывай награды, приглашая друзей!", reply_markup=menu())
+    conn = db()
+    banner = conn.execute("SELECT value FROM settings WHERE key='welcome_photo'").fetchone()
+    conn.close()
+    caption = "⭐ Black Russia Stars\nЗарабатывай награды, приглашая друзей!"
+    if banner:
+        await update.message.reply_photo(photo=banner[0], caption=caption, reply_markup=menu())
+    else:
+        await update.message.reply_text(caption, reply_markup=menu())
+
+
+async def save_welcome_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
+        return
+    photo_id = update.message.photo[-1].file_id
+    conn = db()
+    conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('welcome_photo', ?)", (photo_id,))
+    conn.commit()
+    conn.close()
+    await update.message.reply_text("✅ Фото сохранено. Теперь оно будет показываться в первом меню бота.")
 
 async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
@@ -123,6 +147,7 @@ def main():
         raise RuntimeError("Set BOT_TOKEN in Railway Variables")
     app = Application.builder().token(TOKEN).post_init(post_init).build()
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(MessageHandler(filters.PHOTO, save_welcome_photo))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.run_polling()
 
