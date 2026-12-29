@@ -151,6 +151,40 @@ async def save_welcome_photo(update: Update, context: ContextTypes.DEFAULT_TYPE)
     conn.close()
     await update.message.reply_text("✅ Фото сохранено. Теперь оно будет показываться в первом меню бота.")
 
+async def process_giveaway_join(q, context, user, lot_id):
+    conn = db()
+    channels = conn.execute("SELECT channel FROM giveaway_channels WHERE giveaway_id=?", (lot_id,)).fetchall()
+    lot = conn.execute("SELECT captcha_enabled FROM giveaways WHERE id=? AND active=1", (lot_id,)).fetchone()
+    conn.close()
+    if not lot:
+        await q.message.reply_text("Конкурс завершён или не найден.")
+        return
+    if lot[0] and not context.user_data.get(f"captcha_passed_{lot_id}"):
+        a, b = random.randint(2, 9), random.randint(1, 9)
+        answer = a + b
+        choices = [answer, answer + 1, max(0, answer - 1)]
+        random.shuffle(choices)
+        context.user_data[f"captcha_answer_{lot_id}"] = answer
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton(str(v), callback_data=f"lot_captcha_{lot_id}_{v}") for v in choices]])
+        await q.message.reply_text(f"🛡 Проверка от ботов: сколько будет {a} + {b}?", reply_markup=kb)
+        return
+    missing = []
+    for (channel,) in channels:
+        if not await subscribed_to_channel(context, user.id, channel):
+            missing.append(channel)
+    if missing:
+        buttons = [[InlineKeyboardButton(f"📢 Подписаться: {ch}", url=channel_url(ch))] for ch in missing]
+        buttons.append([InlineKeyboardButton("🔄 Проверить и участвовать", callback_data=f"lot_join_{lot_id}")])
+        await q.message.reply_text("Для участия подпишись на все каналы конкурса:", reply_markup=InlineKeyboardMarkup(buttons))
+        return
+    conn = db()
+    conn.execute("INSERT OR IGNORE INTO giveaway_entries(giveaway_id,user_id) VALUES(?,?)", (lot_id, user.id))
+    conn.commit()
+    conn.close()
+    context.user_data.pop(f"captcha_passed_{lot_id}", None)
+    await q.message.reply_text("Ты участвуешь в конкурсе! 🎉")
+    await check_giveaway_participant_limit(context.application, lot_id)
+
 async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
@@ -278,29 +312,19 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 kb = InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")], [InlineKeyboardButton("⬅️ В меню", callback_data="back_menu")]])
                 await q.message.reply_text(f"🎁 {title}\n🏆 Приз: {prize}\n\nПодпишись на каналы конкурса и нажми «Участвовать».", reply_markup=kb)
         return
+    if q.data.startswith("lot_captcha_"):
+        parts = q.data.split("_")
+        lot_id, selected = int(parts[2]), int(parts[3])
+        expected = context.user_data.pop(f"captcha_answer_{lot_id}", None)
+        if expected is None or selected != expected:
+            await q.message.reply_text("❌ Неверный ответ. Нажми «Участвовать» и попробуй ещё раз.")
+            return
+        context.user_data[f"captcha_passed_{lot_id}"] = True
+        await process_giveaway_join(q, context, user, lot_id)
+        return
     if q.data.startswith("lot_join_"):
         lot_id = int(q.data.rsplit("_", 1)[1])
-        conn = db()
-        channels = conn.execute("SELECT channel FROM giveaway_channels WHERE giveaway_id=?", (lot_id,)).fetchall()
-        lot = conn.execute("SELECT title FROM giveaways WHERE id=? AND active=1", (lot_id,)).fetchone()
-        conn.close()
-        if not lot:
-            await q.answer("Конкурс завершён или не найден.", show_alert=True)
-            return
-        missing=[]
-        for (channel,) in channels:
-            if not await subscribed_to_channel(context, user.id, channel): missing.append(channel)
-        if missing:
-            buttons=[[InlineKeyboardButton(f"📢 Подписаться: {ch}", url=channel_url(ch))] for ch in missing]
-            buttons.append([InlineKeyboardButton("🔄 Проверить и участвовать", callback_data=f"lot_join_{lot_id}")])
-            await q.message.reply_text("Для участия подпишись на все каналы конкурса:", reply_markup=InlineKeyboardMarkup(buttons))
-            return
-        conn=db()
-        conn.execute("INSERT OR IGNORE INTO giveaway_entries(giveaway_id,user_id) VALUES(?,?)", (lot_id,user.id))
-        conn.commit()
-        conn.close()
-        await q.answer("Ты участвуешь в конкурсе! 🎉", show_alert=True)
-        await check_giveaway_participant_limit(context.application, lot_id)
+        await process_giveaway_join(q, context, user, lot_id)
         return
     if q.data == "back_menu":
         conn = db()
