@@ -167,6 +167,10 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data["contest_button_text"] = labels.get(value, "🎉 Участвовать")
             await prompt_contest_channels(q.message, context)
         return
+    if q.data == "contest_add_publish_channel":
+        context.user_data["awaiting_saved_publish_channel"] = True
+        await q.message.reply_text("➕ Отправь публичный канал в формате @channelname или перешли сообщение из него. Бот должен быть администратором канала.")
+        return
     if q.data.startswith("contest_publish_"):
         channel_id = q.data.removeprefix("contest_publish_")
         conn = db()
@@ -340,11 +344,12 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
         conn = db()
         saved = conn.execute("SELECT id, title, channel FROM saved_channels WHERE user_id=? ORDER BY title COLLATE NOCASE", (update.effective_user.id,)).fetchall()
         conn.close()
+        rows = [[InlineKeyboardButton(f"📢 {title}", callback_data=f"contest_publish_{channel_id}")] for channel_id, title, channel in saved]
+        rows.append([InlineKeyboardButton("➕ Добавить канал", callback_data="contest_add_publish_channel")])
         if saved:
-            rows = [[InlineKeyboardButton(f"📢 {title}", callback_data=f"contest_publish_{channel_id}")] for channel_id, title, channel in saved]
             await message.reply_text("Выбери один из сохранённых каналов:", reply_markup=InlineKeyboardMarkup(rows))
         else:
-            await message.reply_text("Пока нет сохранённых каналов. Укажи канал вручную в команде:\n/contest Название | Приз | @канал_публикации")
+            await message.reply_text("Сохранённых каналов пока нет. Добавь первый канал:", reply_markup=InlineKeyboardMarkup(rows))
         return
     if context.user_data.get("awaiting_contest_button_text"):
         if not message.text or message.text.startswith("/"):
@@ -357,6 +362,41 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
         context.user_data["contest_button_text"] = label
         context.user_data["awaiting_contest_button_text"] = False
         await prompt_contest_channels(message, context)
+        return
+    if context.user_data.get("awaiting_saved_publish_channel"):
+        channel = None
+        if message.text:
+            candidate = message.text.strip()
+            if candidate.startswith("@") and len(candidate) > 1 and " " not in candidate:
+                channel = candidate
+        origin = getattr(message, "forward_origin", None)
+        origin_chat = getattr(origin, "chat", None)
+        if origin_chat and getattr(origin_chat, "username", None):
+            channel = "@" + origin_chat.username
+        legacy_chat = getattr(message, "forward_from_chat", None)
+        if legacy_chat and getattr(legacy_chat, "username", None):
+            channel = "@" + legacy_chat.username
+        if not channel:
+            await message.reply_text("Отправь публичный канал в формате @channelname или перешли сообщение из публичного канала.")
+            return
+        try:
+            chat = await context.bot.get_chat(channel)
+            bot_member = await context.bot.get_chat_member(chat.id, (await context.bot.get_me()).id)
+            if bot_member.status not in ("administrator", "creator"):
+                await message.reply_text(f"⛔ Сначала добавь бота администратором в {channel}, затем отправь канал ещё раз.")
+                return
+            normalized = "@" + (chat.username or channel.lstrip("@"))
+            conn = db()
+            conn.execute("INSERT OR IGNORE INTO saved_channels(user_id, channel, title) VALUES(?,?,?)", (update.effective_user.id, normalized, chat.title or normalized))
+            conn.commit()
+            saved = conn.execute("SELECT id, title, channel FROM saved_channels WHERE user_id=? ORDER BY title COLLATE NOCASE", (update.effective_user.id,)).fetchall()
+            conn.close()
+            context.user_data["awaiting_saved_publish_channel"] = False
+            rows = [[InlineKeyboardButton(f"📢 {title}", callback_data=f"contest_publish_{channel_id}")] for channel_id, title, channel in saved]
+            rows.append([InlineKeyboardButton("➕ Добавить канал", callback_data="contest_add_publish_channel")])
+            await message.reply_text(f"✅ Канал {chat.title or normalized} сохранён. Теперь выбери канал для публикации:", reply_markup=InlineKeyboardMarkup(rows))
+        except Exception:
+            await message.reply_text("Не удалось проверить канал. Убедись, что он публичный и бот добавлен туда администратором.")
         return
     if context.user_data.get("awaiting_contest_channels"):
         channel = None
