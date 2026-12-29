@@ -525,7 +525,7 @@ async def show_contest_review(message, context):
     await message.reply_text(review, parse_mode="HTML", reply_markup=InlineKeyboardMarkup([
         [InlineKeyboardButton(f"1️⃣ Расположение кнопки: {placement_label}", callback_data="contest_review_toggle_place")],
         [InlineKeyboardButton(f"2️⃣ Использовать капчу: {'ВКЛ' if captcha else 'ВЫКЛ'}", callback_data="contest_review_toggle_captcha")],
-        [InlineKeyboardButton("💾 Сохранить конкурс", callback_data="contest_review_save")],
+        [InlineKeyboardButton("🚀 Опубликовать конкурс", callback_data="contest_review_save")],
         [InlineKeyboardButton("❌ Отмена", callback_data="contest_review_cancel")]]))
 
 async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
