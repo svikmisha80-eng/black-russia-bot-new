@@ -104,6 +104,7 @@ async def save_welcome_photo(update: Update, context: ContextTypes.DEFAULT_TYPE)
     photo_id = update.message.photo[-1].file_id
     conn = db()
     conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('welcome_photo', ?)", (photo_id,))
+    conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('profile_photo', ?)", (photo_id,))
     conn.commit()
     conn.close()
     await update.message.reply_text("✅ Фото сохранено. Теперь оно будет показываться в первом меню бота.")
@@ -125,7 +126,12 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     conn = db()
     row = conn.execute("SELECT balance, invited FROM users WHERE user_id=?", (user.id,)).fetchone()
     if q.data == "profile":
-        await q.message.reply_text(f"👤 Профиль Black Russia Stars\n\n🆔 ID: {user.id}\n👤 Ник: @{user.username or 'не задан'}\n⭐ Баланс: {row[0]}\n👥 Приглашено: {row[1]}")
+        banner = conn.execute("SELECT value FROM settings WHERE key='profile_photo'").fetchone()
+        caption = f"👤 Профиль Black Russia Stars\n\n🆔 ID: {user.id}\n👤 Ник: @{user.username or 'не задан'}\n⭐ Баланс: {row[0]}\n👥 Приглашено: {row[1]}"
+        if banner:
+            await q.message.reply_photo(photo=banner[0], caption=caption)
+        else:
+            await q.message.reply_text(caption)
     elif q.data == "ref":
         link = f"https://t.me/{context.bot.username}?start=ref{user.id}"
         await q.message.reply_text(f"🔗 Твоя реферальная ссылка:\n{link}\n\n⭐ За каждых 2 новых пользователей начисляется 1 звезда.")
