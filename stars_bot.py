@@ -73,7 +73,8 @@ def menu():
         [InlineKeyboardButton("🏆 Рейтинг", callback_data="rating"),
          InlineKeyboardButton("💸 Вывод награды", callback_data="withdraw")],
         [InlineKeyboardButton("📢 Наш канал", url=f"https://t.me/{CHANNEL.lstrip('@')}")],
-        [InlineKeyboardButton("⭐ Отзывы", url="https://t.me/SHRinckoOTZ")],\n        [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways")]
+        [InlineKeyboardButton("⭐ Отзывы", url="https://t.me/SHRinckoOTZ")],
+        [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways")]
     ])
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -283,7 +284,8 @@ def main():
         raise RuntimeError("Set BOT_TOKEN in Railway Variables")
     app = Application.builder().token(TOKEN).post_init(post_init).build()
     app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("user", admin_user_profile))\n    app.add_handler(CommandHandler("contest", admin_giveaway))
+    app.add_handler(CommandHandler("user", admin_user_profile))
+    app.add_handler(CommandHandler("contest", admin_giveaway))
     app.add_handler(MessageHandler(filters.PHOTO, save_welcome_photo))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.run_polling()
