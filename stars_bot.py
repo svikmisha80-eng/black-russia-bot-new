@@ -114,7 +114,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(f"👤 Профиль Black Russia Stars\n\n🆔 ID: {user.id}\n👤 Ник: @{user.username or 'не задан'}\n⭐ Баланс: {row[0]}\n👥 Приглашено: {row[1]}")
     elif q.data == "ref":
         link = f"https://t.me/{context.bot.username}?start=ref{user.id}"
-        await q.message.reply_text(f"🔗 Твоя реферальная ссылка:\\n{link}\\n\\n⭐ За каждых 2 новых пользователей — 1 звезда.")
+        await q.message.reply_text("🔗 Твоя реферальная ссылка:\\n\\n⭐ За каждых 2 новых пользователей — 1 звезда.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔗 Открыть реферальную ссылку", url=link)]]))
     elif q.data == "rating":
         top = conn.execute("SELECT username, invited FROM users ORDER BY invited DESC LIMIT 10").fetchall()
         text = "🏆 ТОП приглашений\n\n" + "\n".join(f"{i+1}. {name or 'User'} — {count}" for i, (name, count) in enumerate(top))
