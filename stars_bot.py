@@ -220,6 +220,9 @@ async def process_giveaway_join(q, context, user, lot_id):
     invited_count = referral_row[0] if referral_row else 0
     extra_tickets = invited_count // 2
     total_tickets = 1 + extra_tickets
+    participant_count = conn.execute(
+        "SELECT COUNT(*) FROM giveaway_entries WHERE giveaway_id=?", (lot_id,)
+    ).fetchone()[0]
     conn.commit()
     conn.close()
     context.user_data.pop(f"captcha_passed_{lot_id}", None)
@@ -239,7 +242,13 @@ async def process_giveaway_join(q, context, user, lot_id):
             [InlineKeyboardButton("👥 Пригласить друзей", url=share_url)],
             [InlineKeyboardButton("📢 Перейти в канал", url=channel_link)],
         ])
-        await send_private("Ты участвуешь в конкурсе! 🎉" + ticket_note + f"\n\n🔗 Твоя реферальная ссылка:\n{referral_link}", reply_markup=invite_keyboard)
+        await send_private(
+            "Ты участвуешь в конкурсе! 🎉"
+            + f"\n\n👥 Сейчас участвуют: {participant_count}"
+            + ticket_note
+            + f"\n\n🔗 Твоя реферальная ссылка:\n{referral_link}",
+            reply_markup=invite_keyboard,
+        )
     else:
         await send_private("Ты уже участвуешь в этом конкурсе. Удачи! 🍀")
     if added:
