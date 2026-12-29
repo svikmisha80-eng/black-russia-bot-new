@@ -383,7 +383,9 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
     if context.user_data.get("awaiting_contest_end_time"):
         try:
             end_at = datetime.strptime(message.text.strip(), "%d.%m.%Y %H:%M").replace(tzinfo=ZoneInfo("Europe/Moscow")) if message.text else None
-            if end_at is None or end_at <= datetime.now(ZoneInfo("Europe/Moscow")):
+            publish_at = context.user_data.get("contest_scheduled_at")
+            earliest_end = datetime.fromisoformat(publish_at) if publish_at else datetime.now(ZoneInfo("Europe/Moscow"))
+            if end_at is None or end_at <= datetime.now(ZoneInfo("Europe/Moscow")) or end_at <= earliest_end:
                 raise ValueError
         except ValueError:
             await message.reply_text("⛔ Укажи будущую дату и время по Москве в формате ДД.ММ.ГГГГ ЧЧ:ММ.")
@@ -728,9 +730,6 @@ async def finish_giveaway(app, lot_id):
         conn.close()
         return False
     winners = random.sample(entries, min(winner_count, len(entries)))
-    conn.execute("UPDATE giveaways SET active=0 WHERE id=? AND active=1", (lot_id,))
-    conn.commit()
-    conn.close()
     mentions = []
     for uid in winners:
         try:
@@ -739,10 +738,14 @@ async def finish_giveaway(app, lot_id):
             mentions.append(f'<a href="tg://user?id={uid}">{display}</a>')
         except Exception:
             mentions.append(f'<a href="tg://user?id={uid}">Участник</a>')
-    announcement = (f"🏆 <b>Итоги конкурса #{lot_id}</b>\\n" f"🎁 {title}\\n"
-                    f"Приз: {prize}\\n\\n" f"🍍 Победители:\\n" +
-                    "\\n".join(f"{i+1}. {name}" for i, name in enumerate(mentions)))
+    announcement = (f"🏆 <b>Итоги конкурса #{lot_id}</b>\n" f"🎁 {title}\n"
+                    f"Приз: {prize}\n\n" f"🍍 Победители:\n" +
+                    "\n".join(f"{i+1}. {name}" for i, name in enumerate(mentions)))
     await app.bot.send_message(chat_id=channel, text=announcement, parse_mode="HTML")
+    conn = db()
+    conn.execute("UPDATE giveaways SET active=0 WHERE id=? AND active=1", (lot_id,))
+    conn.commit()
+    conn.close()
     log.info("Giveaway %s finished automatically", lot_id)
     return True
 
