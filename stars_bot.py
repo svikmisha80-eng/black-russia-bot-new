@@ -458,7 +458,8 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
         context.user_data["contest_end_at"] = end_at.isoformat()
         context.user_data["contest_target_participants"] = None
         context.user_data["awaiting_contest_end_time"] = False
-        await message.reply_text(f"✅ Конкурс завершится {end_at.strftime('%d.%m.%Y в %H:%M')} по Москве.\nТеперь отправь: /contest Название | Приз")
+        context.user_data["awaiting_contest_title"] = True
+        await message.reply_text("✅ Время завершения сохранено.\n\n📝 Напиши название конкурса:")
         return
     if context.user_data.get("awaiting_contest_end_participants"):
         try:
@@ -471,7 +472,47 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
         context.user_data["contest_target_participants"] = target
         context.user_data["contest_end_at"] = None
         context.user_data["awaiting_contest_end_participants"] = False
-        await message.reply_text(f"✅ Конкурс завершится, когда наберётся {target} участников.\nТеперь отправь: /contest Название | Приз")
+        context.user_data["awaiting_contest_title"] = True
+        await message.reply_text("✅ Количество участников сохранено.\n\n📝 Напиши название конкурса:")
+        return
+    if context.user_data.get("awaiting_contest_title"):
+        if not message.text or message.text.startswith("/"):
+            await message.reply_text("Отправь название конкурса обычным сообщением.")
+            return
+        title = message.text.strip()
+        if len(title) > 100:
+            await message.reply_text("Название слишком длинное. Максимум 100 символов.")
+            return
+        context.user_data["contest_title"] = title
+        context.user_data["awaiting_contest_title"] = False
+        context.user_data["awaiting_contest_prize"] = True
+        await message.reply_text("🏆 Теперь напиши, какой приз получит победитель:")
+        return
+    if context.user_data.get("awaiting_contest_prize"):
+        if not message.text or message.text.startswith("/"):
+            await message.reply_text("Отправь описание приза обычным сообщением.")
+            return
+        prize = message.text.strip()
+        if len(prize) > 300:
+            await message.reply_text("Описание приза слишком длинное. Максимум 300 символов.")
+            return
+        publish = context.user_data.get("contest_publish_channel")
+        winners = context.user_data.get("contest_winners")
+        if not publish or not winners:
+            await message.reply_text("⛔ Не найдены канал публикации или количество победителей. Начни создание конкурса заново.")
+            return
+        checks = list(dict.fromkeys([publish] + context.user_data.get("contest_extra_channels", [])))
+        context.user_data["contest_pending"] = {
+            "title": context.user_data.get("contest_title", ""),
+            "prize": prize,
+            "winners": winners,
+            "publish": publish,
+            "checks": ",".join(checks)
+        }
+        context.user_data["awaiting_contest_prize"] = False
+        context.user_data["contest_button_placement"] = "classic"
+        context.user_data.setdefault("contest_captcha_enabled", False)
+        await show_contest_review(message, context)
         return
     if context.user_data.get("awaiting_contest_schedule"):
         try:
