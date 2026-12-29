@@ -701,8 +701,8 @@ async def publish_contest_post(context, publish, post, lot_id, button_text, plac
 
 async def finalize_contest(update, context, pending, placement):
     conn = db()
-    cur = conn.execute("INSERT INTO giveaways(title,prize,winners,channel,created_at,creator_id,end_at,target_participants) VALUES(?,?,?,?,?,?,?,?)",
-                       (pending["title"], pending["prize"], pending["winners"], pending["publish"], datetime.utcnow().isoformat(), update.effective_user.id, context.user_data.get("contest_end_at"), context.user_data.get("contest_target_participants")))
+    cur = conn.execute("INSERT INTO giveaways(title,prize,winners,channel,created_at,creator_id,end_at,target_participants,captcha_enabled) VALUES(?,?,?,?,?,?,?,?,?)",
+                       (pending["title"], pending["prize"], pending["winners"], pending["publish"], datetime.utcnow().isoformat(), update.effective_user.id, context.user_data.get("contest_end_at"), context.user_data.get("contest_target_participants"), int(bool(context.user_data.get("contest_captcha_enabled", False)))))
     lot_id = cur.lastrowid
     for ch in pending["checks"].split(","):
         if ch.strip():
@@ -731,6 +731,8 @@ async def finalize_contest(update, context, pending, placement):
         context.user_data.pop("contest_scheduled_at", None)
         context.user_data.pop("contest_end_at", None)
         context.user_data.pop("contest_target_participants", None)
+        context.user_data.pop("contest_captcha_enabled", None)
+        context.user_data.pop("contest_button_placement", None)
         context.user_data.pop("awaiting_contest_end_time", None)
         context.user_data.pop("awaiting_contest_end_participants", None)
         await update.effective_message.reply_text(result_text)
@@ -776,12 +778,10 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
     extra_channels = context.user_data.get("contest_extra_channels", [])
     all_checks = list(dict.fromkeys([publish] + extra_channels + [x.strip() for x in legacy_checks.split(",") if x.strip()]))
     context.user_data["contest_pending"] = {"title": title, "prize": prize, "winners": winners, "publish": publish, "checks": ",".join(all_checks)}
+    context.user_data["contest_button_placement"] = "classic"
+    context.user_data["contest_captcha_enabled"] = False
     context.user_data.pop("contest_winners", None)
-    await update.message.reply_text("📍 Где разместить кнопку?",
-        reply_markup=InlineKeyboardMarkup([
-            [InlineKeyboardButton("Под постом (классическая)", callback_data="contest_place_classic")],
-            [InlineKeyboardButton("Внизу поста (новая)", callback_data="contest_place_bottom")]
-        ]))
+    await show_contest_review(update.message, context)
 
 async def finish_giveaway(app, lot_id):
     conn = db()
