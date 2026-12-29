@@ -166,10 +166,12 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["awaiting_contest_channels"] = False
         if q.data == "contest_channels_skip":
             context.user_data["contest_extra_channels"] = []
+        context.user_data["awaiting_contest_winners"] = True
         await q.message.reply_text(
-            "✅ Этап 3 завершён. Канал публикации будет добавлен в обязательные подписки автоматически.\n\n"
-            "Теперь отправь параметры конкурса:\n"
-            "/contest Название | Приз | Количество_победителей | @канал_публикации")
+            "🍍 <b>Четвёртый этап</b>\n\n"
+            "🍍 Сколько победителей выбрать боту?\n\n"
+            "Отправь целое число — например: 1, 3 или 10.",
+            parse_mode="HTML")
         return
     if q.data.startswith("contest_place_"):
         placement = q.data.removeprefix("contest_place_")
@@ -299,6 +301,24 @@ async def subscribed_to_channel(context, user_id, channel):
 
 async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
+    if context.user_data.get("awaiting_contest_winners"):
+        if not message.text or message.text.startswith("/"):
+            await message.reply_text("Отправь количество победителей числом, например 3.")
+            return
+        try:
+            winners = int(message.text.strip())
+            if winners < 1 or winners > 100:
+                raise ValueError
+        except ValueError:
+            await message.reply_text("⛔ Укажи целое число от 1 до 100.")
+            return
+        context.user_data["contest_winners"] = winners
+        context.user_data["awaiting_contest_winners"] = False
+        await message.reply_text(
+            f"✅ Победителей: {winners}.\n\n"
+            "Теперь отправь параметры конкурса в формате:\n"
+            "/contest Название | Приз | @канал_публикации")
+        return
     if context.user_data.get("awaiting_contest_button_text"):
         if not message.text or message.text.startswith("/"):
             await message.reply_text("Отправь текст кнопки обычным сообщением.")
@@ -469,12 +489,18 @@ async def finalize_contest(update, context, pending, placement):
 
 async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
     parts = update.message.text.split("/contest", 1)[1].strip().split("|")
-    if len(parts) < 4:
-        await update.message.reply_text("Формат: /contest Название | Приз | Количество_победителей | @канал_публикации")
-        return
     fields = [p.strip() for p in parts]
-    title, prize, count, publish = fields[:4]
-    legacy_checks = fields[4] if len(fields) > 4 else ""
+    if len(fields) >= 4:
+        # Совместимость со старым форматом команды: количество победителей передавалось прямо в /contest.
+        title, prize, count, publish = fields[:4]
+        legacy_checks = fields[4] if len(fields) > 4 else ""
+    elif len(fields) == 3 and context.user_data.get("contest_winners"):
+        title, prize, publish = fields
+        count = str(context.user_data["contest_winners"])
+        legacy_checks = ""
+    else:
+        await update.message.reply_text("Формат: /contest Название | Приз | @канал_публикации")
+        return
     try:
         owner = await context.bot.get_chat_member(publish, update.effective_user.id)
         if owner.status not in ("administrator", "creator"):
@@ -495,6 +521,7 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
     extra_channels = context.user_data.get("contest_extra_channels", [])
     all_checks = list(dict.fromkeys([publish] + extra_channels + [x.strip() for x in legacy_checks.split(",") if x.strip()]))
     context.user_data["contest_pending"] = {"title": title, "prize": prize, "winners": winners, "publish": publish, "checks": ",".join(all_checks)}
+    context.user_data.pop("contest_winners", None)
     await update.message.reply_text("📍 Где разместить кнопку?",
         reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("Под постом (классическая)", callback_data="contest_place_classic")],
