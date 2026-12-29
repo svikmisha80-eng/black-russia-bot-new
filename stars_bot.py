@@ -154,6 +154,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await update.message.reply_text(caption, reply_markup=keyboard)
         return
+    # Credit referral also when the invitee was already subscribed before opening the bot.
+    credit_referral(user.id)
     conn = db()
     banner = conn.execute("SELECT value FROM settings WHERE key='welcome_photo'").fetchone()
     conn.close()
@@ -448,6 +450,8 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await subscribed(context, user.id):
         await q.message.reply_text("⛔ Сначала подпишись на канал, затем снова нажми нужную кнопку.")
         return
+    # Retry referral credit whenever a subscribed user interacts with the bot.
+    credit_referral(user.id)
     conn = db()
     row = conn.execute("SELECT balance, invited FROM users WHERE user_id=?", (user.id,)).fetchone()
     if q.data == "profile":
