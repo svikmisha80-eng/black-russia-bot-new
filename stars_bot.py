@@ -22,6 +22,7 @@ def db():
     conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaways (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, prize TEXT NOT NULL, winners INTEGER NOT NULL, channel TEXT NOT NULL, created_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_channels (giveaway_id INTEGER NOT NULL, channel TEXT NOT NULL, UNIQUE(giveaway_id, channel))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS saved_channels (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, channel TEXT NOT NULL, title TEXT NOT NULL, UNIQUE(user_id, channel))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_entries (giveaway_id INTEGER NOT NULL, user_id INTEGER NOT NULL, UNIQUE(giveaway_id, user_id))""")
     giveaway_columns = {row[1] for row in conn.execute("PRAGMA table_info(giveaways)").fetchall()}
     if "creator_id" not in giveaway_columns:
@@ -165,6 +166,21 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             labels = {"join": "🎉 Участвовать", "more": "Подробнее", "enter": "Принять участие"}
             context.user_data["contest_button_text"] = labels.get(value, "🎉 Участвовать")
             await prompt_contest_channels(q.message, context)
+        return
+    if q.data.startswith("contest_publish_"):
+        channel_id = q.data.removeprefix("contest_publish_")
+        conn = db()
+        saved = conn.execute("SELECT channel, title FROM saved_channels WHERE id=? AND user_id=?", (int(channel_id), user.id)).fetchone()
+        conn.close()
+        if not saved:
+            await q.message.reply_text("Канал не найден. Начни создание конкурса заново.")
+            return
+        context.user_data["contest_publish_channel"] = saved[0]
+        context.user_data["contest_publish_title"] = saved[1]
+        await q.message.reply_text(
+            f"✅ Канал публикации выбран: {saved[1]} ({saved[0]}).\\n\\n"
+            "Теперь отправь параметры конкурса в формате:\\n"
+            "/contest Название | Приз")
         return
     if q.data in ("contest_channels_done", "contest_channels_skip"):
         context.user_data["awaiting_contest_channels"] = False
@@ -361,6 +377,10 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
             normalized = "@" + (chat.username or channel.lstrip("@"))
             if normalized not in stored:
                 stored.append(normalized)
+            conn = db()
+            conn.execute("INSERT OR IGNORE INTO saved_channels(user_id, channel, title) VALUES(?,?,?)", (update.effective_user.id, normalized, chat.title or normalized))
+            conn.commit()
+            conn.close()
             await message.reply_text(
                 f"✅ Канал {normalized} добавлен. Всего дополнительных каналов: {len(stored)}.",
                 reply_markup=InlineKeyboardMarkup([
@@ -487,6 +507,8 @@ async def finalize_contest(update, context, pending, placement):
         await publish_contest_post(context, pending["publish"], post, lot_id, button_text, placement)
         context.user_data.pop("contest_pending", None)
         context.user_data.pop("contest_button_text", None)
+        context.user_data.pop("contest_publish_channel", None)
+        context.user_data.pop("contest_publish_title", None)
         await update.effective_message.reply_text(f"✅ Конкурс #{lot_id} создан и опубликован.")
     except Exception as e:
         await update.effective_message.reply_text(f"Конкурс сохранён, но публикация не удалась. Проверь права бота и формат вложений. Ошибка: {e}")
@@ -498,6 +520,11 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Совместимость со старым форматом команды: количество победителей передавалось прямо в /contest.
         title, prize, count, publish = fields[:4]
         legacy_checks = fields[4] if len(fields) > 4 else ""
+    elif len(fields) == 2 and context.user_data.get("contest_winners") and context.user_data.get("contest_publish_channel"):
+        title, prize = fields
+        publish = context.user_data["contest_publish_channel"]
+        count = str(context.user_data["contest_winners"])
+        legacy_checks = ""
     elif len(fields) == 3 and context.user_data.get("contest_winners"):
         title, prize, publish = fields
         count = str(context.user_data["contest_winners"])
