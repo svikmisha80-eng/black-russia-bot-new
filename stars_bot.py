@@ -28,6 +28,8 @@ def db():
         conn.execute("ALTER TABLE giveaways ADD COLUMN end_at TEXT")
     if "target_participants" not in giveaway_columns_initial:
         conn.execute("ALTER TABLE giveaways ADD COLUMN target_participants INTEGER")
+    if "captcha_enabled" not in giveaway_columns_initial:
+        conn.execute("ALTER TABLE giveaways ADD COLUMN captcha_enabled INTEGER NOT NULL DEFAULT 0")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_channels (giveaway_id INTEGER NOT NULL, channel TEXT NOT NULL, UNIQUE(giveaway_id, channel))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS saved_channels (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, channel TEXT NOT NULL, title TEXT NOT NULL, UNIQUE(user_id, channel))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_entries (giveaway_id INTEGER NOT NULL, user_id INTEGER NOT NULL, UNIQUE(giveaway_id, user_id))""")
