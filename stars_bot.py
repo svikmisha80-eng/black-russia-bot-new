@@ -2,6 +2,7 @@ import os
 import logging
 import asyncio
 import sqlite3
+import random
 from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
@@ -22,6 +23,9 @@ def db():
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaways (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, prize TEXT NOT NULL, winners INTEGER NOT NULL, channel TEXT NOT NULL, created_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_channels (giveaway_id INTEGER NOT NULL, channel TEXT NOT NULL, UNIQUE(giveaway_id, channel))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_entries (giveaway_id INTEGER NOT NULL, user_id INTEGER NOT NULL, UNIQUE(giveaway_id, user_id))""")
+    giveaway_columns = {row[1] for row in conn.execute("PRAGMA table_info(giveaways)").fetchall()}
+    if "creator_id" not in giveaway_columns:
+        conn.execute("ALTER TABLE giveaways ADD COLUMN creator_id INTEGER")
 
 # Giveaway feature: admin setup, sponsor channel membership checks, participant registry
     conn.execute("""CREATE TABLE IF NOT EXISTS users (
@@ -469,8 +473,8 @@ async def publish_contest_post(context, publish, post, lot_id, button_text, plac
 
 async def finalize_contest(update, context, pending, placement):
     conn = db()
-    cur = conn.execute("INSERT INTO giveaways(title,prize,winners,channel,created_at) VALUES(?,?,?,?,?)",
-                       (pending["title"], pending["prize"], pending["winners"], pending["publish"], datetime.utcnow().isoformat()))
+    cur = conn.execute("INSERT INTO giveaways(title,prize,winners,channel,created_at,creator_id) VALUES(?,?,?,?,?,?)",
+                       (pending["title"], pending["prize"], pending["winners"], pending["publish"], datetime.utcnow().isoformat(), update.effective_user.id))
     lot_id = cur.lastrowid
     for ch in pending["checks"].split(","):
         if ch.strip():
@@ -528,6 +532,55 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("Внизу поста (новая)", callback_data="contest_place_bottom")]
         ]))
 
+async def admin_draw(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args or not context.args[0].isdigit():
+        await update.message.reply_text("Формат: /draw ID_конкурса")
+        return
+    lot_id = int(context.args[0])
+    conn = db()
+    lot = conn.execute("SELECT title, prize, winners, channel, creator_id, active FROM giveaways WHERE id=?", (lot_id,)).fetchone()
+    if not lot:
+        conn.close()
+        await update.message.reply_text("Конкурс не найден.")
+        return
+    title, prize, winner_count, channel, creator_id, active = lot
+    if update.effective_user.id != creator_id and update.effective_user.id != ADMIN_ID:
+        conn.close()
+        await update.message.reply_text("⛔ Провести итоги может только создатель конкурса или администратор бота.")
+        return
+    if not active:
+        conn.close()
+        await update.message.reply_text("Итоги этого конкурса уже подведены.")
+        return
+    entries = [row[0] for row in conn.execute("SELECT user_id FROM giveaway_entries WHERE giveaway_id=?", (lot_id,)).fetchall()]
+    if not entries:
+        conn.close()
+        await update.message.reply_text("Пока никто не участвует в конкурсе.")
+        return
+    winners = random.sample(entries, min(winner_count, len(entries)))
+    conn.execute("UPDATE giveaways SET active=0 WHERE id=?", (lot_id,))
+    conn.commit()
+    conn.close()
+    mentions = []
+    for uid in winners:
+        try:
+            chat = await context.bot.get_chat(uid)
+            display = chat.first_name or str(uid)
+            mentions.append(f'<a href="tg://user?id={uid}">{display}</a>')
+        except Exception:
+            mentions.append(f'<a href="tg://user?id={uid}">Участник</a>')
+    announcement = (
+        f"🏆 <b>Итоги конкурса #{lot_id}</b>\n"
+        f"🎁 {title}\n"
+        f"Приз: {prize}\n\n"
+        f"🍍 Победители:\n" + "\n".join(f"{i+1}. {name}" for i, name in enumerate(mentions))
+    )
+    try:
+        await context.bot.send_message(chat_id=channel, text=announcement, parse_mode="HTML")
+        await update.message.reply_text("✅ Итоги опубликованы в канале:\n" + "\n".join(f"{i+1}. {name}" for i, name in enumerate(mentions)), parse_mode="HTML")
+    except Exception as e:
+        await update.message.reply_text(f"Победители выбраны, но не удалось опубликовать итоги. Проверь права бота. Ошибка: {e}")
+
 async def post_init(app):
     me = await app.bot.get_me()
     log.info("Black Russia Stars started as @%s", me.username)
@@ -539,6 +592,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("user", admin_user_profile))
     app.add_handler(CommandHandler("contest", admin_giveaway))
+    app.add_handler(CommandHandler("draw", admin_draw))
     app.add_handler(MessageHandler((filters.TEXT & ~filters.COMMAND) | filters.PHOTO | filters.VIDEO | filters.ANIMATION, contest_content_message))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.run_polling()
