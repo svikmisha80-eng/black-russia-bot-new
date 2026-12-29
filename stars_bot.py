@@ -20,8 +20,19 @@ def db():
         user_id INTEGER PRIMARY KEY, username TEXT, balance INTEGER NOT NULL DEFAULT 0,
         invited INTEGER NOT NULL DEFAULT 0, referrer INTEGER, joined_at TEXT
     )""")
+    try:
+        conn.execute("ALTER TABLE users ADD COLUMN rewarded INTEGER NOT NULL DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     conn.commit()
     return conn
+
+def claim_referral(conn, user_id):
+    row = conn.execute("SELECT referrer, rewarded FROM users WHERE user_id=?", (user_id,)).fetchone()
+    if row and row[0] and not row[1]:
+        conn.execute("UPDATE users SET invited=invited+1, balance=balance+? WHERE user_id=?", (REF_REWARD, row[0]))
+        conn.execute("UPDATE users SET rewarded=1 WHERE user_id=?", (user_id,))
+        conn.commit()
 
 def ensure_user(user):
     conn = db()
@@ -63,8 +74,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 ref_exists = conn.execute("SELECT user_id FROM users WHERE user_id=?", (referrer,)).fetchone()
                 if ref_exists:
                     conn.execute("UPDATE users SET referrer=? WHERE user_id=?", (referrer, user.id))
-                    conn.execute("UPDATE users SET invited=invited+1, balance=balance+? WHERE user_id=?",
-                                 (REF_REWARD, referrer))
                     conn.commit()
         except (ValueError, IndexError):
             pass
@@ -87,7 +96,10 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ensure_user(user)
     if q.data == "check_sub":
         if await subscribed(context, user.id):
-            await q.edit_message_text("✅ Подписка подтверждена! Открой /start", reply_markup=menu())
+            conn = db()
+            claim_referral(conn, user.id)
+            conn.close()
+            await q.edit_message_text("✅ Подписка подтверждена! Награда пригласившему начислена (если ты пришёл по ссылке). Открой /start", reply_markup=menu())
         else:
             await q.answer("Подпишись на канал и нажми ещё раз.", show_alert=True)
         return
