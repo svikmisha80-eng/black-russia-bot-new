@@ -8,7 +8,7 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Cont
 TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL = os.getenv("CHANNEL", "@BlackRussiaStars")
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
-REF_REWARD = int(os.getenv("REF_REWARD", "5"))
+REFERRALS_PER_STAR = 2\nREFERRAL_STAR_REWARD = 1
 MILESTONE_INVITES = 25
 MILESTONE_REWARD = 15
 DB_PATH = os.getenv("DB_PATH", "stars.db")
@@ -32,7 +32,7 @@ def db():
 def claim_referral(conn, user_id):
     row = conn.execute("SELECT referrer, rewarded FROM users WHERE user_id=?", (user_id,)).fetchone()
     if row and row[0] and not row[1]:
-        conn.execute("UPDATE users SET invited=invited+1, balance=balance+? WHERE user_id=?", (REF_REWARD, row[0]))
+        conn.execute("UPDATE users SET invited=invited+1 WHERE user_id=?", (row[0],))
         conn.execute("UPDATE users SET rewarded=1 WHERE user_id=?", (user_id,))
         invited = conn.execute("SELECT invited FROM users WHERE user_id=?", (row[0],)).fetchone()[0]
         if invited == MILESTONE_INVITES:
