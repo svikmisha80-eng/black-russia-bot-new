@@ -254,11 +254,28 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if q.data.startswith("contest_publish_"):
         channel_id = q.data.removeprefix("contest_publish_")
+        try:
+            channel_id = int(channel_id)
+        except ValueError:
+            await q.message.reply_text("Некорректный выбор канала. Выбери канал из списка.")
+            return
         conn = db()
-        saved = conn.execute("SELECT channel, title FROM saved_channels WHERE id=? AND user_id=?", (int(channel_id), user.id)).fetchone()
+        saved = conn.execute("SELECT channel, title FROM saved_channels WHERE id=? AND user_id=?", (channel_id, user.id)).fetchone()
         conn.close()
         if not saved:
             await q.message.reply_text("Канал не найден. Начни создание конкурса заново.")
+            return
+        try:
+            owner = await context.bot.get_chat_member(saved[0], user.id)
+            bot_member = await context.bot.get_chat_member(saved[0], (await context.bot.get_me()).id)
+            if owner.status not in ("administrator", "creator"):
+                await q.message.reply_text("⛔ Ты должен быть администратором выбранного канала.")
+                return
+            if bot_member.status not in ("administrator", "creator") or (hasattr(bot_member, "can_post_messages") and not bot_member.can_post_messages):
+                await q.message.reply_text("⛔ Добавь бота администратором выбранного канала с правом публикации сообщений.")
+                return
+        except Exception:
+            await q.message.reply_text("⛔ Не удалось проверить права в канале. Проверь username и права бота.")
             return
         context.user_data["contest_publish_channel"] = saved[0]
         context.user_data["contest_publish_title"] = saved[1]
@@ -752,7 +769,7 @@ async def publish_contest_post(context, publish, post, lot_id, button_text, plac
 async def finalize_contest(update, context, pending, placement):
     lot_id = None
     post = context.user_data.get("contest_post") or {
-        "text": f"🎁 КОНКУРС: {pending['title']}\\n🏆 Приз: {pending['prize']}\\n👑 Победителей: {pending['winners']}",
+        "text": f"🎁 КОНКУРС: {pending['title']}\n🏆 Приз: {pending['prize']}\n👑 Победителей: {pending['winners']}",
         "media": []
     }
     button_text = context.user_data.get("contest_button_text", "🎉 Участвовать")
@@ -812,7 +829,7 @@ async def finalize_contest(update, context, pending, placement):
             conn.close()
         context.user_data["contest_saving"] = False
         await update.effective_message.reply_text(
-            "⛔ Не удалось сохранить или опубликовать конкурс. Черновик оставлен — проверь права бота в канале и попробуй нажать «Сохранить конкурс» ещё раз.\\n"
+            "⛔ Не удалось сохранить или опубликовать конкурс. Черновик оставлен — проверь права бота в канале и попробуй нажать «Сохранить конкурс» ещё раз.\n"
             f"Подробность: {e}"
         )
 
@@ -885,11 +902,11 @@ async def finish_giveaway(app, lot_id):
             except Exception:
                 mentions.append(f'<a href="tg://user?id={uid}">Участник</a>')
         announcement = (
-            f"🏆 <b>Итоги конкурса #{lot_id}</b>\\n"
-            f"🎁 {html.escape(title)}\\n"
-            f"Приз: {html.escape(prize)}\\n\\n"
-            "🍍 Победители:\\n" +
-            "\\n".join(f"{i+1}. {name}" for i, name in enumerate(mentions))
+            f"🏆 <b>Итоги конкурса #{lot_id}</b>\n"
+            f"🎁 {html.escape(title)}\n"
+            f"Приз: {html.escape(prize)}\n\n"
+            "🍍 Победители:\n" +
+            "\n".join(f"{i+1}. {name}" for i, name in enumerate(mentions))
         )
         # Keep the giveaway active if Telegram rejects the announcement; the worker can retry.
         await app.bot.send_message(chat_id=channel, text=announcement, parse_mode="HTML")
