@@ -3,7 +3,9 @@ import logging
 import asyncio
 import sqlite3
 import random
+import json
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
@@ -24,6 +26,7 @@ def db():
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_channels (giveaway_id INTEGER NOT NULL, channel TEXT NOT NULL, UNIQUE(giveaway_id, channel))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS saved_channels (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, channel TEXT NOT NULL, title TEXT NOT NULL, UNIQUE(user_id, channel))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_entries (giveaway_id INTEGER NOT NULL, user_id INTEGER NOT NULL, UNIQUE(giveaway_id, user_id))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS scheduled_publications (id INTEGER PRIMARY KEY AUTOINCREMENT, publish_at TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT "pending")""")
     giveaway_columns = {row[1] for row in conn.execute("PRAGMA table_info(giveaways)").fetchall()}
     if "creator_id" not in giveaway_columns:
         conn.execute("ALTER TABLE giveaways ADD COLUMN creator_id INTEGER")
@@ -183,8 +186,19 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["contest_publish_title"] = saved[1]
         await q.message.reply_text(
             f"✅ Канал публикации выбран: {saved[1]} ({saved[0]}).\\n\\n"
-            "Теперь отправь параметры конкурса в формате:\\n"
-            "/contest Название | Приз")
+            "🕒 Когда нужно опубликовать конкурс?",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("Прямо сейчас", callback_data="contest_publish_now")],
+                [InlineKeyboardButton("Запланировать публикацию", callback_data="contest_publish_schedule")]
+            ]))
+        return
+    if q.data == "contest_publish_now":
+        context.user_data["contest_scheduled_at"] = None
+        await q.message.reply_text("Отлично! Отправь параметры конкурса:\\n/contest Название | Приз")
+        return
+    if q.data == "contest_publish_schedule":
+        context.user_data["awaiting_contest_schedule"] = True
+        await q.message.reply_text("🗓 Отправь дату и время по Москве: ДД.ММ.ГГГГ ЧЧ:ММ.\\nНапример: 31.12.2026 18:30")
         return
     if q.data in ("contest_channels_done", "contest_channels_skip"):
         context.user_data["awaiting_contest_channels"] = False
@@ -325,6 +339,18 @@ async def subscribed_to_channel(context, user_id, channel):
 
 async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
+    if context.user_data.get("awaiting_contest_schedule"):
+        try:
+            scheduled = datetime.strptime(message.text.strip(), "%d.%m.%Y %H:%M").replace(tzinfo=ZoneInfo("Europe/Moscow")) if message.text else None
+            if scheduled is None or scheduled <= datetime.now(ZoneInfo("Europe/Moscow")):
+                raise ValueError
+        except ValueError:
+            await message.reply_text("⛔ Укажи будущую дату и время по Москве: ДД.ММ.ГГГГ ЧЧ:ММ")
+            return
+        context.user_data["contest_scheduled_at"] = scheduled.isoformat()
+        context.user_data["awaiting_contest_schedule"] = False
+        await message.reply_text(f"✅ Запланировано на {scheduled.strftime('%d.%m.%Y в %H:%M')} по Москве.\\nТеперь отправь: /contest Название | Приз")
+        return
     if context.user_data.get("awaiting_contest_winners"):
         if not message.text or message.text.startswith("/"):
             await message.reply_text("Отправь количество победителей числом, например 3.")
@@ -549,14 +575,26 @@ async def finalize_contest(update, context, pending, placement):
     conn.commit()
     conn.close()
     try:
-        post = context.user_data.pop("contest_post", None) or {"text": f"🎁 КОНКУРС: {pending['title']}\n🏆 Приз: {pending['prize']}\n👑 Победителей: {pending['winners']}", "media": []}
+        post = context.user_data.pop("contest_post", None) or {"text": f"🎁 КОНКУРС: {pending['title']}\\n🏆 Приз: {pending['prize']}\\n👑 Победителей: {pending['winners']}", "media": []}
         button_text = context.user_data.get("contest_button_text", "🎉 Участвовать")
-        await publish_contest_post(context, pending["publish"], post, lot_id, button_text, placement)
+        scheduled_at = context.user_data.get("contest_scheduled_at")
+        if scheduled_at:
+            payload = {"publish": pending["publish"], "post": post, "lot_id": lot_id, "button_text": button_text, "placement": placement}
+            conn = db()
+            conn.execute("INSERT INTO scheduled_publications(publish_at,payload,status) VALUES(?,?,'pending')", (scheduled_at, json.dumps(payload, ensure_ascii=False)))
+            conn.commit()
+            conn.close()
+            when = datetime.fromisoformat(scheduled_at).astimezone(ZoneInfo("Europe/Moscow")).strftime("%d.%m.%Y в %H:%M")
+            result_text = f"✅ Конкурс #{lot_id} создан. Публикация запланирована на {when} по московскому времени."
+        else:
+            await publish_contest_post(context, pending["publish"], post, lot_id, button_text, placement)
+            result_text = f"✅ Конкурс #{lot_id} создан и опубликован."
         context.user_data.pop("contest_pending", None)
         context.user_data.pop("contest_button_text", None)
         context.user_data.pop("contest_publish_channel", None)
         context.user_data.pop("contest_publish_title", None)
-        await update.effective_message.reply_text(f"✅ Конкурс #{lot_id} создан и опубликован.")
+        context.user_data.pop("contest_scheduled_at", None)
+        await update.effective_message.reply_text(result_text)
     except Exception as e:
         await update.effective_message.reply_text(f"Конкурс сохранён, но публикация не удалась. Проверь права бота и формат вложений. Ошибка: {e}")
 
@@ -655,14 +693,42 @@ async def admin_draw(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         await update.message.reply_text(f"Победители выбраны, но не удалось опубликовать итоги. Проверь права бота. Ошибка: {e}")
 
+async def scheduled_publication_worker(app):
+    while True:
+        conn = db()
+        due = conn.execute("SELECT id, payload FROM scheduled_publications WHERE status='pending' AND publish_at<=? ORDER BY id", (datetime.now(ZoneInfo("Europe/Moscow")).isoformat(),)).fetchall()
+        conn.close()
+        for schedule_id, raw_payload in due:
+            try:
+                payload = json.loads(raw_payload)
+                await publish_contest_post(app, payload["publish"], payload["post"], payload["lot_id"], payload["button_text"], payload["placement"])
+                conn = db()
+                conn.execute("UPDATE scheduled_publications SET status='published' WHERE id=?", (schedule_id,))
+                conn.commit()
+                conn.close()
+                log.info("Scheduled publication %s completed", schedule_id)
+            except Exception:
+                log.exception("Scheduled publication %s failed", schedule_id)
+        await asyncio.sleep(15)
+
 async def post_init(app):
     me = await app.bot.get_me()
     log.info("Black Russia Stars started as @%s", me.username)
+    app.bot_data["scheduled_publication_task"] = asyncio.create_task(scheduled_publication_worker(app))
+
+async def post_shutdown(app):
+    task = app.bot_data.get("scheduled_publication_task")
+    if task:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 def main():
     if not TOKEN:
         raise RuntimeError("Set BOT_TOKEN in Railway Variables")
-    app = Application.builder().token(TOKEN).post_init(post_init).build()
+    app = Application.builder().token(TOKEN).post_init(post_init).post_shutdown(post_shutdown).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("user", admin_user_profile))
     app.add_handler(CommandHandler("contest", admin_giveaway))
