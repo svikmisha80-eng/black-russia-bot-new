@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 def db():
     conn = sqlite3.connect(DB_PATH)
     conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+
+# Giveaway feature: admin setup, sponsor channel membership checks, participant registry
     conn.execute("""CREATE TABLE IF NOT EXISTS users (
         user_id INTEGER PRIMARY KEY, username TEXT, balance INTEGER NOT NULL DEFAULT 0,
         invited INTEGER NOT NULL DEFAULT 0, referrer INTEGER, joined_at TEXT
@@ -71,7 +73,7 @@ def menu():
         [InlineKeyboardButton("🏆 Рейтинг", callback_data="rating"),
          InlineKeyboardButton("💸 Вывод награды", callback_data="withdraw")],
         [InlineKeyboardButton("📢 Наш канал", url=f"https://t.me/{CHANNEL.lstrip('@')}")],
-        [InlineKeyboardButton("⭐ Отзывы", url="https://t.me/SHRinckoOTZ")]
+        [InlineKeyboardButton("⭐ Отзывы", url="https://t.me/SHRinckoOTZ")],\n        [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways")]
     ])
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -132,6 +134,37 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.answer()
     user = q.from_user
     ensure_user(user)
+    if q.data == "giveaways":
+        conn = db()
+        lots = conn.execute("SELECT id, title, prize FROM giveaways WHERE active=1 ORDER BY id DESC").fetchall()
+        conn.close()
+        if not lots:
+            await q.message.reply_text("🎁 Сейчас активных конкурсов нет.", reply_markup=back_menu())
+        else:
+            for lot_id, title, prize in lots:
+                kb = InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")], [InlineKeyboardButton("⬅️ В меню", callback_data="back_menu")]])
+                await q.message.reply_text(f"🎁 {title}\\n🏆 Приз: {prize}\\n\\nПодпишись на каналы конкурса и нажми «Участвовать».", reply_markup=kb)
+        return
+    if q.data.startswith("lot_join_"):
+        lot_id = int(q.data.rsplit("_", 1)[1])
+        conn = db()
+        channels = conn.execute("SELECT channel FROM giveaway_channels WHERE giveaway_id=?", (lot_id,)).fetchall()
+        lot = conn.execute("SELECT title FROM giveaways WHERE id=? AND active=1", (lot_id,)).fetchone()
+        conn.close()
+        if not lot:
+            await q.answer("Конкурс завершён или не найден.", show_alert=True)
+            return
+        missing=[]
+        for (channel,) in channels:
+            if not await subscribed_to_channel(context, user.id, channel): missing.append(channel)
+        if missing:
+            buttons=[[InlineKeyboardButton(f"📢 Подписаться: {ch}", url=channel_url(ch))] for ch in missing]
+            buttons.append([InlineKeyboardButton("🔄 Проверить и участвовать", callback_data=f"lot_join_{lot_id}")])
+            await q.message.reply_text("Для участия подпишись на все каналы конкурса:", reply_markup=InlineKeyboardMarkup(buttons))
+            return
+        conn=db(); conn.execute("INSERT OR IGNORE INTO giveaway_entries(giveaway_id,user_id) VALUES(?,?)", (lot_id,user.id)); conn.commit(); conn.close()
+        await q.answer("Ты участвуешь в конкурсе! 🎉", show_alert=True)
+        return
     if q.data == "back_menu":
         conn = db()
         banner = conn.execute("SELECT value FROM settings WHERE key='welcome_photo'").fetchone()
@@ -207,6 +240,40 @@ async def admin_user_profile(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
     await update.message.reply_text(f"👤 Профиль пользователя\\n\\n🆔 ID: {row[0]}\\n👤 Ник: @{row[1] or 'не задан'}\\n⭐ Баланс: {row[2]}\\n👥 Приглашено: {row[3]}\\n📅 Регистрация: {row[4] or 'не указана'}")
 
+
+def channel_url(channel):
+    ch=channel.strip()
+    return ch if ch.startswith("https://t.me/") else "https://t.me/"+ch.lstrip("@")
+
+async def subscribed_to_channel(context, user_id, channel):
+    try:
+        member=await context.bot.get_chat_member(channel, user_id)
+        return member.status in ("member", "administrator", "creator", "restricted")
+    except Exception:
+        return False
+
+async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("⛔ Команда только для администратора."); return
+    if len(context.args)<4:
+        await update.message.reply_text("Создать конкурс: /contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\\nПример: /contest Летний розыгрыш | 100 Stars | 3 | @mychannel | @mychannel,@sponsor")
+        return
+    parts=update.message.text.split("/contest",1)[1].strip().split("|")
+    if len(parts)<5:
+        await update.message.reply_text("Раздели параметры символом |: Название | Приз | победителей | канал публикации | каналы проверки"); return
+    title, prize, count, publish, checks=[p.strip() for p in parts[:5]]
+    try: winners=max(1,int(count))
+    except ValueError: await update.message.reply_text("Количество победителей должно быть числом."); return
+    conn=db(); cur=conn.execute("INSERT INTO giveaways(title,prize,winners,channel,created_at) VALUES(?,?,?,?,?)", (title,prize,winners,publish,datetime.utcnow().isoformat())); lot_id=cur.lastrowid
+    for ch in checks.split(","):
+        if ch.strip(): conn.execute("INSERT OR IGNORE INTO giveaway_channels(giveaway_id,channel) VALUES(?,?)",(lot_id,ch.strip()))
+    conn.commit(); conn.close()
+    try:
+        await context.bot.send_message(chat_id=publish, text=f"🎁 КОНКУРС: {title}\\n🏆 Приз: {prize}\\n👑 Победителей: {winners}\\n\\nНажми кнопку ниже, чтобы участвовать и пройти проверку подписок.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")]]))
+        await update.message.reply_text(f"✅ Конкурс #{lot_id} создан и опубликован.")
+    except Exception as e:
+        await update.message.reply_text(f"Конкурс сохранён, но публикация не удалась. Проверь, что бот администратор канала. Ошибка: {e}")
+
 async def post_init(app):
     me = await app.bot.get_me()
     log.info("Black Russia Stars started as @%s", me.username)
@@ -216,7 +283,7 @@ def main():
         raise RuntimeError("Set BOT_TOKEN in Railway Variables")
     app = Application.builder().token(TOKEN).post_init(post_init).build()
     app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("user", admin_user_profile))
+    app.add_handler(CommandHandler("user", admin_user_profile))\n    app.add_handler(CommandHandler("contest", admin_giveaway))
     app.add_handler(MessageHandler(filters.PHOTO, save_welcome_photo))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.run_polling()
