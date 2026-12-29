@@ -70,7 +70,8 @@ def menu():
          InlineKeyboardButton("🔗 Пригласить", callback_data="ref")],
         [InlineKeyboardButton("🏆 Рейтинг", callback_data="rating"),
          InlineKeyboardButton("💸 Вывод награды", callback_data="withdraw")],
-        [InlineKeyboardButton("📢 Наш канал", url=f"https://t.me/{CHANNEL.lstrip('@')}")]
+        [InlineKeyboardButton("📢 Наш канал", url=f"https://t.me/{CHANNEL.lstrip('@')}")],
+        [InlineKeyboardButton("⭐ Отзывы", url="https://t.me/SHRinckoOTZ")]
     ])
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
