@@ -78,6 +78,27 @@ def ensure_user(user):
         conn.commit()
     conn.close()
 
+async def get_bot_membership(context, chat_id):
+    """Проверяет статус бота; при ошибке getChatMember использует список администраторов."""
+    bot_id = (await context.bot.get_me()).id
+    first_error = None
+    try:
+        member = await context.bot.get_chat_member(chat_id, bot_id)
+        log.info("Bot membership in chat %s: status=%s can_post_messages=%s", chat_id, member.status, getattr(member, "can_post_messages", None))
+        return member
+    except Exception as exc:
+        first_error = exc
+        log.warning("get_chat_member failed for bot in chat %s: %s", chat_id, exc)
+    try:
+        admins = await context.bot.get_chat_administrators(chat_id)
+        for member in admins:
+            if member.user.id == bot_id:
+                log.info("Bot found in administrator list for chat %s: status=%s", chat_id, member.status)
+                return member
+        raise RuntimeError("Бот не найден в списке администраторов канала.")
+    except Exception as fallback_error:
+        log.exception("Could not verify bot administrator status in chat %s", chat_id)
+        raise RuntimeError(f"Telegram не подтвердил права бота. getChatMember: {first_error}; список администраторов: {fallback_error}") from fallback_error
 async def subscribed(context, user_id):
     try:
         member = await context.bot.get_chat_member(CHANNEL, user_id)
@@ -269,7 +290,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         try:
             owner = await context.bot.get_chat_member(saved[0], user.id)
-            bot_member = await context.bot.get_chat_member(saved[0], (await context.bot.get_me()).id)
+            bot_member = await get_bot_membership(context, saved[0])
             if owner.status not in ("administrator", "creator"):
                 await q.message.reply_text("⛔ Ты должен быть администратором выбранного канала.")
                 return
@@ -619,7 +640,7 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
             return
         try:
             chat = await context.bot.get_chat(channel)
-            bot_member = await context.bot.get_chat_member(chat.id, (await context.bot.get_me()).id)
+            bot_member = await get_bot_membership(context, chat.id)
             if bot_member.status not in ("administrator", "creator"):
                 await message.reply_text(f"⛔ Сначала добавь бота администратором в {channel}, затем отправь канал ещё раз.")
                 return
@@ -654,7 +675,7 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
             return
         try:
             chat = await context.bot.get_chat(channel)
-            bot_member = await context.bot.get_chat_member(chat.id, (await context.bot.get_me()).id)
+            bot_member = await get_bot_membership(context, chat.id)
             if bot_member.status not in ("administrator", "creator"):
                 await message.reply_text(f"⛔ Сначала добавь бота администратором в {channel}, затем отправь канал ещё раз.")
                 return
@@ -867,7 +888,7 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if owner.status not in ("administrator", "creator"):
             await update.message.reply_text("⛔ Ты должен быть администратором канала, где публикуешь конкурс.")
             return
-        bot_member = await context.bot.get_chat_member(publish, (await context.bot.get_me()).id)
+        bot_member = await get_bot_membership(context, publish)
         if bot_member.status not in ("administrator", "creator"):
             await update.message.reply_text("➕ Сначала добавь @BlackfarmBR_bot в канал администратором с правом публикации сообщений, затем повтори команду.")
             return
