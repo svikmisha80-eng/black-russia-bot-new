@@ -119,7 +119,8 @@ def menu(user_id=None):
         [InlineKeyboardButton("📢 Наш канал", url=f"https://t.me/{CHANNEL.lstrip('@')}")],
         [InlineKeyboardButton("⭐ Отзывы", url="https://t.me/SHRinckoOTZ")],
         [InlineKeyboardButton("🛡 Гарант", url="https://t.me/SHRincko")],
-        [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways")]
+        [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways"),
+         InlineKeyboardButton("🎮 Мини-игры", callback_data="mini_games")]
     ]
     buttons.append([InlineKeyboardButton("➕ Создать конкурс", callback_data="create_contest")])
     return InlineKeyboardMarkup(buttons)
@@ -393,6 +394,19 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["contest_saving"] = True
         placement = context.user_data.get("contest_button_placement", "classic")
         await finalize_contest(update, context, pending, placement)
+        return
+    if q.data == "mini_games":
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("🎮 Игры от GAMEE", url="https://t.me/gamee")],
+            [InlineKeyboardButton("🎲 Игры Telegram", url="https://t.me/gamebot")],
+            [InlineKeyboardButton("🧠 Викторины", url="https://t.me/QuizBot")],
+            [InlineKeyboardButton("🐺 Мафия с друзьями", url="https://t.me/werewolfbot")],
+            [InlineKeyboardButton("⬅️ Вернуться в меню", callback_data="back_menu")]
+        ])
+        await q.message.reply_text(
+            "🎮 <b>Мини-игры Telegram</b>\n\nВыбери игру и открой её в Telegram. В некоторых играх можно играть с друзьями или в групповых чатах.",
+            parse_mode="HTML", reply_markup=keyboard
+        )
         return
     if q.data == "giveaways":
         conn = db()
