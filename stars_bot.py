@@ -69,8 +69,8 @@ async def subscribed(context, user_id):
 def back_menu():
     return InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Вернуться в меню", callback_data="back_menu")]])
 
-def menu():
-    return InlineKeyboardMarkup([
+def menu(user_id=None):
+    buttons = [
         [InlineKeyboardButton("👤 Профиль", callback_data="profile"),
          InlineKeyboardButton("🔗 Пригласить", callback_data="ref")],
         [InlineKeyboardButton("🏆 Рейтинг", callback_data="rating"),
@@ -78,7 +78,10 @@ def menu():
         [InlineKeyboardButton("📢 Наш канал", url=f"https://t.me/{CHANNEL.lstrip('@')}")],
         [InlineKeyboardButton("⭐ Отзывы", url="https://t.me/SHRinckoOTZ")],
         [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways")]
-    ])
+    ]
+    if user_id == ADMIN_ID and ADMIN_ID:
+        buttons.append([InlineKeyboardButton("➕ Создать конкурс", callback_data="create_contest")])
+    return InlineKeyboardMarkup(buttons)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -115,7 +118,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     conn.close()
     caption = "⭐ Black Russia Stars\nЗарабатывай награды, приглашая друзей!"
     if banner:
-        await update.message.reply_photo(photo=banner[0], caption=caption, reply_markup=menu())
+        await update.message.reply_photo(photo=banner[0], caption=caption, reply_markup=menu(user.id))
     else:
         await update.message.reply_text(caption, reply_markup=menu())
 
@@ -138,6 +141,12 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.answer()
     user = q.from_user
     ensure_user(user)
+    if q.data == "create_contest":
+        if not ADMIN_ID or user.id != ADMIN_ID:
+            await q.answer("⛔ Только для администратора.", show_alert=True)
+            return
+        await q.message.reply_text("➕ Создание конкурса\\n\\nОтправь команду в таком формате:\\n/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\\n\\nПример:\\n/contest Летний розыгрыш | 100 Stars | 3 | @mychannel | @mychannel,@sponsor\\n\\nБот опубликует конкурс в указанном канале. Он должен быть администратором канала публикации и каналов проверки подписки.", reply_markup=back_menu())
+        return
     if q.data == "giveaways":
         conn = db()
         lots = conn.execute("SELECT id, title, prize FROM giveaways WHERE active=1 ORDER BY id DESC").fetchall()
