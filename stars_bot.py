@@ -22,8 +22,25 @@ def db():
         user_id INTEGER PRIMARY KEY, username TEXT, balance INTEGER NOT NULL DEFAULT 0,
         invited INTEGER NOT NULL DEFAULT 0, referrer INTEGER, joined_at TEXT
     )""")
+    # Migration: track whether a referral was credited only after subscription.
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+    if "referral_rewarded" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN referral_rewarded INTEGER NOT NULL DEFAULT 0")
     conn.commit()
     return conn
+
+def credit_referral(user_id):
+    conn = db()
+    row = conn.execute("SELECT referrer, referral_rewarded FROM users WHERE user_id=?", (user_id,)).fetchone()
+    if row and row[0] and not row[1]:
+        referrer = row[0]
+        conn.execute("UPDATE users SET referral_rewarded=1 WHERE user_id=?", (user_id,))
+        conn.execute("UPDATE users SET invited=invited+1 WHERE user_id=?", (referrer,))
+        invited = conn.execute("SELECT invited FROM users WHERE user_id=?", (referrer,)).fetchone()
+        if invited and invited[0] % REFERRALS_PER_STAR == 0:
+            conn.execute("UPDATE users SET balance=balance+? WHERE user_id=?", (REFERRAL_STAR_REWARD, referrer))
+        conn.commit()
+    conn.close()
 
 def ensure_user(user):
     conn = db()
@@ -68,10 +85,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 ref_exists = conn.execute("SELECT user_id FROM users WHERE user_id=?", (referrer,)).fetchone()
                 if ref_exists:
                     conn.execute("UPDATE users SET referrer=? WHERE user_id=?", (referrer, user.id))
-                    conn.execute("UPDATE users SET invited=invited+1 WHERE user_id=?", (referrer,))
-                    invited = conn.execute("SELECT invited FROM users WHERE user_id=?", (referrer,)).fetchone()[0]
-                    if invited % REFERRALS_PER_STAR == 0:
-                        conn.execute("UPDATE users SET balance=balance+? WHERE user_id=?", (REFERRAL_STAR_REWARD, referrer))
                     conn.commit()
         except (ValueError, IndexError):
             pass
@@ -130,6 +143,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if q.data == "check_sub":
         if await subscribed(context, user.id):
+            credit_referral(user.id)
             conn = db()
             banner = conn.execute("SELECT value FROM settings WHERE key='welcome_photo'").fetchone()
             conn.close()
