@@ -8,7 +8,8 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Cont
 TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL = os.getenv("CHANNEL", "@BlackRussiaStars")
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
-REFERRALS_PER_STAR = 2\nREFERRAL_STAR_REWARD = 1
+REFERRALS_PER_STAR = 2
+REFERRAL_STAR_REWARD = 1
 DB_PATH = os.getenv("DB_PATH", "stars.db")
 
 logging.basicConfig(level=logging.INFO)
