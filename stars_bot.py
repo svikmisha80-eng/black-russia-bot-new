@@ -145,12 +145,12 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["awaiting_contest_content"] = True
         context.user_data.pop("contest_post", None)
         await q.message.reply_text(
-            "📝 **Создание конкурса**\n\n"
-            "Отправьте текст для конкурса. Вместе с текстом можно прикрепить **от 1 до 10 фото и видео** или одну GIF и пользоваться разметкой.\n\n"
+            "📝 <b>Создание конкурса</b>\n\n"
+            "Отправьте текст для конкурса. Вместе с текстом можно прикрепить <b>от 1 до 10 фото и видео</b> или одну GIF и пользоваться разметкой.\n\n"
             "Если файлов больше одного, пост станет каруселью. Прикрепляйте их в том порядке, в котором они будут листаться.\n\n"
-            "🧃 **Rich-разметка:** с Telegram Premium можно прислать пост из редактора Telegram — с заголовками, таблицами, списками и фото прямо в тексте.\n\n"
+            "🧃 <b>Rich-разметка:</b> с Telegram Premium можно прислать пост из редактора Telegram — с заголовками, таблицами, списками и фото прямо в тексте.\n\n"
             "После отправки текста и файлов бот попросит параметры конкурса.",
-            parse_mode="Markdown", reply_markup=back_menu())
+            parse_mode="HTML", reply_markup=back_menu())
         return
     if q.data == "giveaways":
         conn = db()
