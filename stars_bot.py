@@ -130,7 +130,18 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if q.data == "check_sub":
         if await subscribed(context, user.id):
-            await q.edit_message_text("✅ Подписка подтверждена! Открой /start", reply_markup=menu())
+            conn = db()
+            banner = conn.execute("SELECT value FROM settings WHERE key='welcome_photo'").fetchone()
+            conn.close()
+            caption = "⭐ Black Russia Stars\nЗарабатывай награды, приглашая друзей!"
+            try:
+                await q.message.delete()
+            except Exception:
+                pass
+            if banner:
+                await context.bot.send_photo(chat_id=q.message.chat_id, photo=banner[0], caption=caption, reply_markup=menu())
+            else:
+                await context.bot.send_message(chat_id=q.message.chat_id, text=caption, reply_markup=menu())
         else:
             await q.answer("Подпишись на канал и нажми ещё раз.", show_alert=True)
         return
