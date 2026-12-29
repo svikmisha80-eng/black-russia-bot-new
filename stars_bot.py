@@ -160,10 +160,16 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             labels = {"join": "🎉 Участвовать", "more": "Подробнее", "enter": "Принять участие"}
             context.user_data["contest_button_text"] = labels.get(value, "🎉 Участвовать")
-            await q.message.reply_text(
-                f"✅ Текст кнопки: {context.user_data['contest_button_text']}\n\n"
-                "Теперь отправь параметры конкурса командой:\n"
-                "/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2")
+            await prompt_contest_channels(q.message, context)
+        return
+    if q.data in ("contest_channels_done", "contest_channels_skip"):
+        context.user_data["awaiting_contest_channels"] = False
+        if q.data == "contest_channels_skip":
+            context.user_data["contest_extra_channels"] = []
+        await q.message.reply_text(
+            "✅ Этап 3 завершён. Канал публикации будет добавлен в обязательные подписки автоматически.\n\n"
+            "Теперь отправь параметры конкурса:\n"
+            "/contest Название | Приз | Количество_победителей | @канал_публикации")
         return
     if q.data.startswith("contest_place_"):
         placement = q.data.removeprefix("contest_place_")
@@ -303,10 +309,42 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
             return
         context.user_data["contest_button_text"] = label
         context.user_data["awaiting_contest_button_text"] = False
-        await message.reply_text(
-            f"✅ Текст кнопки сохранён: {label}\n\n"
-            "Теперь отправь параметры конкурса командой:\n"
-            "/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2")
+        await prompt_contest_channels(message, context)
+        return
+    if context.user_data.get("awaiting_contest_channels"):
+        channel = None
+        if message.text:
+            candidate = message.text.strip()
+            if candidate.startswith("@") and len(candidate) > 1 and " " not in candidate:
+                channel = candidate
+        origin = getattr(message, "forward_origin", None)
+        origin_chat = getattr(origin, "chat", None)
+        if origin_chat and getattr(origin_chat, "username", None):
+            channel = "@" + origin_chat.username
+        legacy_chat = getattr(message, "forward_from_chat", None)
+        if legacy_chat and getattr(legacy_chat, "username", None):
+            channel = "@" + legacy_chat.username
+        if not channel:
+            await message.reply_text("Отправь публичный канал в формате @channelname или перешли сообщение из публичного канала.")
+            return
+        try:
+            chat = await context.bot.get_chat(channel)
+            bot_member = await context.bot.get_chat_member(chat.id, (await context.bot.get_me()).id)
+            if bot_member.status not in ("administrator", "creator"):
+                await message.reply_text(f"⛔ Сначала добавь бота администратором в {channel}, затем отправь канал ещё раз.")
+                return
+            stored = context.user_data.setdefault("contest_extra_channels", [])
+            normalized = "@" + (chat.username or channel.lstrip("@"))
+            if normalized not in stored:
+                stored.append(normalized)
+            await message.reply_text(
+                f"✅ Канал {normalized} добавлен. Всего дополнительных каналов: {len(stored)}.",
+                reply_markup=InlineKeyboardMarkup([
+                    [InlineKeyboardButton("Готово", callback_data="contest_channels_done")],
+                    [InlineKeyboardButton("Без дополнительных подписок", callback_data="contest_channels_skip")]
+                ]))
+        except Exception:
+            await message.reply_text("Не удалось проверить канал. Убедись, что канал публичный и бот добавлен туда администратором.")
         return
     if not context.user_data.get("awaiting_contest_content"):
         if message.photo:
@@ -346,6 +384,23 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
         await finish_contest_content(update, context, message.text_html or message.text, [])
         return
     await message.reply_text("Отправь текст конкурса, фото, видео или одну GIF-анимацию.")
+
+async def prompt_contest_channels(message, context):
+    context.user_data["awaiting_contest_channels"] = True
+    context.user_data["contest_extra_channels"] = []
+    await message.reply_text(
+        "📢 <b>Третий этап</b>\n\n"
+        "Добавьте каналы, на которые пользователям нужно будет подписаться для участия в конкурсе.\n\n"
+        "<b>Подписка на канал, в котором проводится конкурс, обязательна и включена по умолчанию.</b>\n\n"
+        "Чтобы добавить канал, нужно:\n"
+        "1. Добавить бота в ваш канал <b>как администратора</b> (это нужно, чтобы бот мог проверить подписку).\n\n"
+        "2. Отправить боту канал в формате @channelname (или переслать сообщение из канала).\n\n"
+        "⚠️ Если вы хотите участвовать без дополнительных подписок, нажмите кнопку ниже. Канал проведения конкурса всё равно останется обязательным.",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton("Готово", callback_data="contest_channels_done")],
+            [InlineKeyboardButton("Без дополнительных подписок", callback_data="contest_channels_skip")]
+        ]))
 
 async def finish_contest_content(update, context, post_text, media):
     if not post_text and not media:
@@ -413,14 +468,13 @@ async def finalize_contest(update, context, pending, placement):
         await update.effective_message.reply_text(f"Конкурс сохранён, но публикация не удалась. Проверь права бота и формат вложений. Ошибка: {e}")
 
 async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if len(context.args) < 4:
-        await update.message.reply_text("Формат: /contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2")
-        return
     parts = update.message.text.split("/contest", 1)[1].strip().split("|")
-    if len(parts) < 5:
-        await update.message.reply_text("Раздели параметры символом |: Название | Приз | победителей | канал публикации | каналы проверки")
+    if len(parts) < 4:
+        await update.message.reply_text("Формат: /contest Название | Приз | Количество_победителей | @канал_публикации")
         return
-    title, prize, count, publish, checks = [p.strip() for p in parts[:5]]
+    fields = [p.strip() for p in parts]
+    title, prize, count, publish = fields[:4]
+    legacy_checks = fields[4] if len(fields) > 4 else ""
     try:
         owner = await context.bot.get_chat_member(publish, update.effective_user.id)
         if owner.status not in ("administrator", "creator"):
@@ -438,7 +492,9 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except ValueError:
         await update.message.reply_text("Количество победителей должно быть числом.")
         return
-    context.user_data["contest_pending"] = {"title": title, "prize": prize, "winners": winners, "publish": publish, "checks": checks}
+    extra_channels = context.user_data.get("contest_extra_channels", [])
+    all_checks = list(dict.fromkeys([publish] + extra_channels + [x.strip() for x in legacy_checks.split(",") if x.strip()]))
+    context.user_data["contest_pending"] = {"title": title, "prize": prize, "winners": winners, "publish": publish, "checks": ",".join(all_checks)}
     await update.message.reply_text("📍 Где разместить кнопку?",
         reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("Под постом (классическая)", callback_data="contest_place_classic")],
