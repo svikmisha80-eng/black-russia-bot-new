@@ -79,8 +79,7 @@ def menu(user_id=None):
         [InlineKeyboardButton("⭐ Отзывы", url="https://t.me/SHRinckoOTZ")],
         [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways")]
     ]
-    if user_id == ADMIN_ID and ADMIN_ID:
-        buttons.append([InlineKeyboardButton("➕ Создать конкурс", callback_data="create_contest")])
+    buttons.append([InlineKeyboardButton("➕ Создать конкурс", callback_data="create_contest")])
     return InlineKeyboardMarkup(buttons)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -142,10 +141,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = q.from_user
     ensure_user(user)
     if q.data == "create_contest":
-        if not ADMIN_ID or user.id != ADMIN_ID:
-            await q.answer("⛔ Только для администратора.", show_alert=True)
-            return
-        await q.message.reply_text("➕ Создание конкурса\\n\\nОтправь команду в таком формате:\\n/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\\n\\nПример:\\n/contest Летний розыгрыш | 100 Stars | 3 | @mychannel | @mychannel,@sponsor\\n\\nБот опубликует конкурс в указанном канале. Он должен быть администратором канала публикации и каналов проверки подписки.", reply_markup=back_menu())
+        await q.message.reply_text("➕ Создать свой конкурс\\n\\n1) Добавь @BlackfarmBR_bot в свой канал администратором с правом публикации сообщений.\\n2) Отправь боту команду в формате:\\n/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\\n\\nПример:\\n/contest Розыгрыш Stars | 100 Stars | 3 | @mychannel | @mychannel,@sponsor\\n\\nПоследний список — каналы, на которые участники должны подписаться. Ты должен быть администратором канала публикации. Бот проверит права и опубликует конкурс.", reply_markup=back_menu())
         return
     if q.data == "giveaways":
         conn = db()
@@ -266,8 +262,6 @@ async def subscribed_to_channel(context, user_id, channel):
         return False
 
 async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
-        await update.message.reply_text("⛔ Команда только для администратора."); return
     if len(context.args)<4:
         await update.message.reply_text("Создать конкурс: /contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\\nПример: /contest Летний розыгрыш | 100 Stars | 3 | @mychannel | @mychannel,@sponsor")
         return
@@ -275,6 +269,18 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(parts)<5:
         await update.message.reply_text("Раздели параметры символом |: Название | Приз | победителей | канал публикации | каналы проверки"); return
     title, prize, count, publish, checks=[p.strip() for p in parts[:5]]
+    try:
+        owner = await context.bot.get_chat_member(publish, update.effective_user.id)
+        if owner.status not in ("administrator", "creator"):
+            await update.message.reply_text("⛔ Ты должен быть администратором канала, где публикуешь конкурс.")
+            return
+        bot_member = await context.bot.get_chat_member(publish, (await context.bot.get_me()).id)
+        if bot_member.status not in ("administrator", "creator"):
+            await update.message.reply_text("➕ Сначала добавь @BlackfarmBR_bot в канал администратором с правом публикации сообщений, затем повтори команду.")
+            return
+    except Exception:
+        await update.message.reply_text("Не удалось проверить канал. Укажи публичный @username канала и добавь бота администратором.")
+        return
     try: winners=max(1,int(count))
     except ValueError: await update.message.reply_text("Количество победителей должно быть числом."); return
     conn=db(); cur=conn.execute("INSERT INTO giveaways(title,prize,winners,channel,created_at) VALUES(?,?,?,?,?)", (title,prize,winners,publish,datetime.utcnow().isoformat())); lot_id=cur.lastrowid
