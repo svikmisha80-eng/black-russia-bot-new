@@ -141,7 +141,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = q.from_user
     ensure_user(user)
     if q.data == "create_contest":
-        await q.message.reply_text("➕ Создать свой конкурс\\n\\n1) Добавь @BlackfarmBR_bot в свой канал администратором с правом публикации сообщений.\\n2) Отправь боту команду в формате:\\n/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\\n\\nПример:\\n/contest Розыгрыш Stars | 100 Stars | 3 | @mychannel | @mychannel,@sponsor\\n\\nПоследний список — каналы, на которые участники должны подписаться. Ты должен быть администратором канала публикации. Бот проверит права и опубликует конкурс.", reply_markup=back_menu())
+        await q.message.reply_text("➕ Создать свой конкурс\n\n1) Добавь @BlackfarmBR_bot в свой канал администратором с правом публикации сообщений.\n2) Отправь боту команду в формате:\n/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\n\nПример:\n/contest Розыгрыш Stars | 100 Stars | 3 | @mychannel | @mychannel,@sponsor\n\nПоследний список — каналы, на которые участники должны подписаться. Ты должен быть администратором канала публикации. Бот проверит права и опубликует конкурс.", reply_markup=back_menu())
         return
     if q.data == "giveaways":
         conn = db()
@@ -152,7 +152,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             for lot_id, title, prize in lots:
                 kb = InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")], [InlineKeyboardButton("⬅️ В меню", callback_data="back_menu")]])
-                await q.message.reply_text(f"🎁 {title}\\n🏆 Приз: {prize}\\n\\nПодпишись на каналы конкурса и нажми «Участвовать».", reply_markup=kb)
+                await q.message.reply_text(f"🎁 {title}\n🏆 Приз: {prize}\n\nПодпишись на каналы конкурса и нажми «Участвовать».", reply_markup=kb)
         return
     if q.data.startswith("lot_join_"):
         lot_id = int(q.data.rsplit("_", 1)[1])
@@ -223,11 +223,11 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(text, reply_markup=back_menu())
     elif q.data == "withdraw":
         if row[0] < 15:
-            await q.message.reply_text(f"⛔ Недостаточно звёзд для вывода.\\n\\nМинимальный баланс для вывода — 15 звёзд.\\nТвой баланс: {row[0]} ⭐", reply_markup=back_menu())
+            await q.message.reply_text(f"⛔ Недостаточно звёзд для вывода.\n\nМинимальный баланс для вывода — 15 звёзд.\nТвой баланс: {row[0]} ⭐", reply_markup=back_menu())
         else:
             await q.message.reply_text("💸 Заявка на вывод принята. Администратор увидит твой профиль и свяжется с тобой.", reply_markup=back_menu())
             if ADMIN_ID:
-                await context.bot.send_message(ADMIN_ID, f"💸 Запрос на вывод награды\\n\\n👤 Профиль пользователя\\n🆔 ID: {user.id}\\n👤 Ник: @{user.username or 'не задан'}\\n⭐ Баланс: {row[0]}\\n👥 Приглашено: {row[1]}")
+                await context.bot.send_message(ADMIN_ID, f"💸 Запрос на вывод награды\n\n👤 Профиль пользователя\n🆔 ID: {user.id}\n👤 Ник: @{user.username or 'не задан'}\n⭐ Баланс: {row[0]}\n👥 Приглашено: {row[1]}")
     conn.close()
 
 async def admin_user_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -235,7 +235,7 @@ async def admin_user_profile(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await update.message.reply_text("⛔ Команда доступна только администратору.")
         return
     if not context.args:
-        await update.message.reply_text("Укажи Telegram ID или @username пользователя.\\nПример: /user 123456789 или /user @nickname")
+        await update.message.reply_text("Укажи Telegram ID или @username пользователя.\nПример: /user 123456789 или /user @nickname")
         return
     target = context.args[0].lstrip("@")
     conn = db()
@@ -247,7 +247,7 @@ async def admin_user_profile(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if not row:
         await update.message.reply_text("Пользователь не найден в базе бота. Он должен хотя бы один раз запустить бота.")
         return
-    await update.message.reply_text(f"👤 Профиль пользователя\\n\\n🆔 ID: {row[0]}\\n👤 Ник: @{row[1] or 'не задан'}\\n⭐ Баланс: {row[2]}\\n👥 Приглашено: {row[3]}\\n📅 Регистрация: {row[4] or 'не указана'}")
+    await update.message.reply_text(f"👤 Профиль пользователя\n\n🆔 ID: {row[0]}\n👤 Ник: @{row[1] or 'не задан'}\n⭐ Баланс: {row[2]}\n👥 Приглашено: {row[3]}\n📅 Регистрация: {row[4] or 'не указана'}")
 
 
 def channel_url(channel):
@@ -263,7 +263,7 @@ async def subscribed_to_channel(context, user_id, channel):
 
 async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(context.args)<4:
-        await update.message.reply_text("Создать конкурс: /contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\\nПример: /contest Летний розыгрыш | 100 Stars | 3 | @mychannel | @mychannel,@sponsor")
+        await update.message.reply_text("Создать конкурс: /contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\nПример: /contest Летний розыгрыш | 100 Stars | 3 | @mychannel | @mychannel,@sponsor")
         return
     parts=update.message.text.split("/contest",1)[1].strip().split("|")
     if len(parts)<5:
@@ -288,7 +288,7 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if ch.strip(): conn.execute("INSERT OR IGNORE INTO giveaway_channels(giveaway_id,channel) VALUES(?,?)",(lot_id,ch.strip()))
     conn.commit(); conn.close()
     try:
-        await context.bot.send_message(chat_id=publish, text=f"🎁 КОНКУРС: {title}\\n🏆 Приз: {prize}\\n👑 Победителей: {winners}\\n\\nНажми кнопку ниже, чтобы участвовать и пройти проверку подписок.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")]]))
+        await context.bot.send_message(chat_id=publish, text=f"🎁 КОНКУРС: {title}\n🏆 Приз: {prize}\n👑 Победителей: {winners}\n\nНажми кнопку ниже, чтобы участвовать и пройти проверку подписок.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")]]))
         await update.message.reply_text(f"✅ Конкурс #{lot_id} создан и опубликован.")
     except Exception as e:
         await update.message.reply_text(f"Конкурс сохранён, но публикация не удалась. Проверь, что бот администратор канала. Ошибка: {e}")
