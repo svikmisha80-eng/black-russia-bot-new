@@ -144,13 +144,34 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if q.data == "create_contest":
         context.user_data["awaiting_contest_content"] = True
         context.user_data.pop("contest_post", None)
+        context.user_data.pop("contest_pending", None)
         await q.message.reply_text(
             "📝 <b>Создание конкурса</b>\n\n"
             "Отправьте текст для конкурса. Вместе с текстом можно прикрепить <b>от 1 до 10 фото и видео</b> или одну GIF и пользоваться разметкой.\n\n"
             "Если файлов больше одного, пост станет каруселью. Прикрепляйте их в том порядке, в котором они будут листаться.\n\n"
-            "🧃 <b>Rich-разметка:</b> с Telegram Premium можно прислать пост из редактора Telegram — с заголовками, таблицами, списками и фото прямо в тексте.\n\n"
-            "После отправки текста и файлов бот попросит параметры конкурса.",
+            "🧃 <b>Rich-разметка:</b> с Telegram Premium можно прислать пост из редактора Telegram — с заголовками, таблицами, списками и фото прямо в тексте.",
             parse_mode="HTML", reply_markup=back_menu())
+        return
+    if q.data.startswith("contest_button_"):
+        value = q.data.removeprefix("contest_button_")
+        if value == "custom":
+            context.user_data["awaiting_contest_button_text"] = True
+            await q.message.reply_text("📝 Отправьте свой текст для кнопки.")
+        else:
+            labels = {"join": "🎉 Участвовать", "more": "Подробнее", "enter": "Принять участие"}
+            context.user_data["contest_button_text"] = labels.get(value, "🎉 Участвовать")
+            await q.message.reply_text(
+                f"✅ Текст кнопки: {context.user_data['contest_button_text']}\n\n"
+                "Теперь отправь параметры конкурса командой:\n"
+                "/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2")
+        return
+    if q.data.startswith("contest_place_"):
+        placement = q.data.removeprefix("contest_place_")
+        pending = context.user_data.get("contest_pending")
+        if not pending:
+            await q.message.reply_text("Черновик конкурса не найден. Начни создание конкурса заново.")
+            return
+        await finalize_contest(update, context, pending, placement)
         return
     if q.data == "giveaways":
         conn = db()
@@ -272,6 +293,21 @@ async def subscribed_to_channel(context, user_id, channel):
 
 async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
+    if context.user_data.get("awaiting_contest_button_text"):
+        if not message.text or message.text.startswith("/"):
+            await message.reply_text("Отправь текст кнопки обычным сообщением.")
+            return
+        label = message.text.strip()
+        if len(label) > 64:
+            await message.reply_text("Текст кнопки слишком длинный. Максимум — 64 символа.")
+            return
+        context.user_data["contest_button_text"] = label
+        context.user_data["awaiting_contest_button_text"] = False
+        await message.reply_text(
+            f"✅ Текст кнопки сохранён: {label}\n\n"
+            "Теперь отправь параметры конкурса командой:\n"
+            "/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2")
+        return
     if not context.user_data.get("awaiting_contest_content"):
         if message.photo:
             await save_welcome_photo(update, context)
@@ -318,24 +354,32 @@ async def finish_contest_content(update, context, post_text, media):
     context.user_data["contest_post"] = {"text": post_text, "media": media}
     context.user_data["awaiting_contest_content"] = False
     await update.effective_message.reply_text(
-        "✅ Материалы конкурса получены!\n\n"
-        "Теперь отправь параметры одной командой:\n"
-        "/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\n\n"
-        "Последнее поле — каналы, на которые нужно подписаться. Если каналов проверки нет, укажи канал публикации."
+        "📝 Отправьте текст, который будет отображаться на кнопке, или выберите один из вариантов кнопкой.\n\n"
+        "❕ Вы также можете добавить премиум эмодзи в начале текста кнопки.\n\n"
+        "🧃 Где будет кнопка — <b>под постом</b> (классическая) или <b>внизу поста</b> (новая) — выберете в конце, перед сохранением конкурса.",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton("🎉 Участвовать", callback_data="contest_button_join")],
+            [InlineKeyboardButton("Подробнее", callback_data="contest_button_more"),
+             InlineKeyboardButton("Принять участие", callback_data="contest_button_enter")],
+            [InlineKeyboardButton("✍️ Свой текст", callback_data="contest_button_custom")]
+        ])
     )
 
-async def publish_contest_post(context, publish, post, lot_id):
+async def publish_contest_post(context, publish, post, lot_id, button_text, placement):
     body, media = post.get("text", ""), post.get("media", [])
+    keyboard = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, callback_data=f"lot_join_{lot_id}")]])
+    attached = placement == "classic" and len(media) <= 1
     if not media:
-        await context.bot.send_message(chat_id=publish, text=body or "🎁 Новый конкурс", parse_mode="HTML")
+        await context.bot.send_message(chat_id=publish, text=body or "🎁 Новый конкурс", parse_mode="HTML", reply_markup=keyboard if attached else None)
     elif media[0]["type"] == "animation":
-        await context.bot.send_animation(chat_id=publish, animation=media[0]["file_id"], caption=body or None, parse_mode="HTML")
+        await context.bot.send_animation(chat_id=publish, animation=media[0]["file_id"], caption=body or None, parse_mode="HTML", reply_markup=keyboard if attached else None)
     elif len(media) == 1:
         item = media[0]
         if item["type"] == "photo":
-            await context.bot.send_photo(chat_id=publish, photo=item["file_id"], caption=body or None, parse_mode="HTML")
+            await context.bot.send_photo(chat_id=publish, photo=item["file_id"], caption=body or None, parse_mode="HTML", reply_markup=keyboard if attached else None)
         else:
-            await context.bot.send_video(chat_id=publish, video=item["file_id"], caption=body or None, parse_mode="HTML")
+            await context.bot.send_video(chat_id=publish, video=item["file_id"], caption=body or None, parse_mode="HTML", reply_markup=keyboard if attached else None)
     else:
         items = []
         for i, item in enumerate(media):
@@ -345,17 +389,38 @@ async def publish_contest_post(context, publish, post, lot_id):
             else:
                 items.append(InputMediaVideo(media=item["file_id"], caption=caption, parse_mode="HTML" if caption else None))
         await context.bot.send_media_group(chat_id=publish, media=items)
-    await context.bot.send_message(chat_id=publish, text="🎉 Участвуй в конкурсе и проверь подписку на каналы!",
-        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")]]))
+    if not attached:
+        await context.bot.send_message(chat_id=publish, text=button_text, reply_markup=keyboard)
+
+async def finalize_contest(update, context, pending, placement):
+    conn = db()
+    cur = conn.execute("INSERT INTO giveaways(title,prize,winners,channel,created_at) VALUES(?,?,?,?,?)",
+                       (pending["title"], pending["prize"], pending["winners"], pending["publish"], datetime.utcnow().isoformat()))
+    lot_id = cur.lastrowid
+    for ch in pending["checks"].split(","):
+        if ch.strip():
+            conn.execute("INSERT OR IGNORE INTO giveaway_channels(giveaway_id,channel) VALUES(?,?)", (lot_id, ch.strip()))
+    conn.commit()
+    conn.close()
+    try:
+        post = context.user_data.pop("contest_post", None) or {"text": f"🎁 КОНКУРС: {pending['title']}\n🏆 Приз: {pending['prize']}\n👑 Победителей: {pending['winners']}", "media": []}
+        button_text = context.user_data.get("contest_button_text", "🎉 Участвовать")
+        await publish_contest_post(context, pending["publish"], post, lot_id, button_text, placement)
+        context.user_data.pop("contest_pending", None)
+        context.user_data.pop("contest_button_text", None)
+        await update.effective_message.reply_text(f"✅ Конкурс #{lot_id} создан и опубликован.")
+    except Exception as e:
+        await update.effective_message.reply_text(f"Конкурс сохранён, но публикация не удалась. Проверь права бота и формат вложений. Ошибка: {e}")
 
 async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if len(context.args)<4:
-        await update.message.reply_text("Создать конкурс: /contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\nПример: /contest Летний розыгрыш | 100 Stars | 3 | @mychannel | @mychannel,@sponsor")
+    if len(context.args) < 4:
+        await update.message.reply_text("Формат: /contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2")
         return
-    parts=update.message.text.split("/contest",1)[1].strip().split("|")
-    if len(parts)<5:
-        await update.message.reply_text("Раздели параметры символом |: Название | Приз | победителей | канал публикации | каналы проверки"); return
-    title, prize, count, publish, checks=[p.strip() for p in parts[:5]]
+    parts = update.message.text.split("/contest", 1)[1].strip().split("|")
+    if len(parts) < 5:
+        await update.message.reply_text("Раздели параметры символом |: Название | Приз | победителей | канал публикации | каналы проверки")
+        return
+    title, prize, count, publish, checks = [p.strip() for p in parts[:5]]
     try:
         owner = await context.bot.get_chat_member(publish, update.effective_user.id)
         if owner.status not in ("administrator", "creator"):
@@ -368,21 +433,17 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         await update.message.reply_text("Не удалось проверить канал. Укажи публичный @username канала и добавь бота администратором.")
         return
-    try: winners=max(1,int(count))
-    except ValueError: await update.message.reply_text("Количество победителей должно быть числом."); return
-    conn=db(); cur=conn.execute("INSERT INTO giveaways(title,prize,winners,channel,created_at) VALUES(?,?,?,?,?)", (title,prize,winners,publish,datetime.utcnow().isoformat())); lot_id=cur.lastrowid
-    for ch in checks.split(","):
-        if ch.strip(): conn.execute("INSERT OR IGNORE INTO giveaway_channels(giveaway_id,channel) VALUES(?,?)",(lot_id,ch.strip()))
-    conn.commit(); conn.close()
     try:
-        post = context.user_data.pop("contest_post", None)
-        if post:
-            await publish_contest_post(context, publish, post, lot_id)
-        else:
-            await context.bot.send_message(chat_id=publish, text=f"🎁 КОНКУРС: {title}\\n🏆 Приз: {prize}\\n👑 Победителей: {winners}", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")]]))
-        await update.message.reply_text(f"✅ Конкурс #{lot_id} создан и опубликован.")
-    except Exception as e:
-        await update.message.reply_text(f"Конкурс сохранён, но публикация не удалась. Проверь права бота и формат вложений. Ошибка: {e}")
+        winners = max(1, int(count))
+    except ValueError:
+        await update.message.reply_text("Количество победителей должно быть числом.")
+        return
+    context.user_data["contest_pending"] = {"title": title, "prize": prize, "winners": winners, "publish": publish, "checks": checks}
+    await update.message.reply_text("📍 Где разместить кнопку?",
+        reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton("Под постом (классическая)", callback_data="contest_place_classic")],
+            [InlineKeyboardButton("Внизу поста (новая)", callback_data="contest_place_bottom")]
+        ]))
 
 async def post_init(app):
     me = await app.bot.get_me()
