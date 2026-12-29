@@ -8,8 +8,7 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Cont
 TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL = os.getenv("CHANNEL", "@BlackRussiaStars")
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
-REFERRALS_PER_STAR = 2
-REFERRAL_STAR_REWARD = 1
+REF_REWARD = int(os.getenv("REF_REWARD", "5"))
 DB_PATH = os.getenv("DB_PATH", "stars.db")
 
 logging.basicConfig(level=logging.INFO)
@@ -21,20 +20,8 @@ def db():
         user_id INTEGER PRIMARY KEY, username TEXT, balance INTEGER NOT NULL DEFAULT 0,
         invited INTEGER NOT NULL DEFAULT 0, referrer INTEGER, joined_at TEXT
     )""")
-    try:
-        conn.execute("ALTER TABLE users ADD COLUMN rewarded INTEGER NOT NULL DEFAULT 0")
-    except sqlite3.OperationalError:
-        pass
     conn.commit()
     return conn
-
-def claim_referral(conn, user_id):
-    row = conn.execute("SELECT referrer, rewarded FROM users WHERE user_id=?", (user_id,)).fetchone()
-    if row and row[0] and not row[1]:
-        conn.execute("UPDATE users SET invited=invited+1 WHERE user_id=?", (row[0],))
-        conn.execute("UPDATE users SET rewarded=1 WHERE user_id=?", (user_id,))
-        invited = conn.execute("SELECT invited FROM users WHERE user_id=?", (row[0],)).fetchone()[0]
-        conn.commit()
 
 def ensure_user(user):
     conn = db()
@@ -76,6 +63,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 ref_exists = conn.execute("SELECT user_id FROM users WHERE user_id=?", (referrer,)).fetchone()
                 if ref_exists:
                     conn.execute("UPDATE users SET referrer=? WHERE user_id=?", (referrer, user.id))
+                    conn.execute("UPDATE users SET invited=invited+1, balance=balance+? WHERE user_id=?",
+                                 (REF_REWARD, referrer))
                     conn.commit()
         except (ValueError, IndexError):
             pass
@@ -98,10 +87,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ensure_user(user)
     if q.data == "check_sub":
         if await subscribed(context, user.id):
-            conn = db()
-            claim_referral(conn, user.id)
-            conn.close()
-            await q.edit_message_text("✅ Подписка подтверждена! Награда пригласившему начислена (если ты пришёл по ссылке). Открой /start", reply_markup=menu())
+            await q.edit_message_text("✅ Подписка подтверждена! Открой /start", reply_markup=menu())
         else:
             await q.answer("Подпишись на канал и нажми ещё раз.", show_alert=True)
         return
@@ -114,7 +100,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(f"👤 Профиль Black Russia Stars\n\n🆔 ID: {user.id}\n👤 Ник: @{user.username or 'не задан'}\n⭐ Баланс: {row[0]}\n👥 Приглашено: {row[1]}")
     elif q.data == "ref":
         link = f"https://t.me/{context.bot.username}?start=ref{user.id}"
-        await q.message.reply_text("🔗 Твоя реферальная ссылка:\\n\\n⭐ За каждых 2 новых пользователей — 1 звезда.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔗 Открыть реферальную ссылку", url=link)]]))
+        await q.message.reply_text(f"🔗 Твоя реферальная ссылка:\n{link}\n\n⭐ За каждого нового пользователя начисляется {REF_REWARD} звёзд.")
     elif q.data == "rating":
         top = conn.execute("SELECT username, invited FROM users ORDER BY invited DESC LIMIT 10").fetchall()
         text = "🏆 ТОП приглашений\n\n" + "\n".join(f"{i+1}. {name or 'User'} — {count}" for i, (name, count) in enumerate(top))
