@@ -180,9 +180,12 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text = "🏆 ТОП приглашений\n\n" + "\n".join(f"{i+1}. {name or 'User'} — {count}" for i, (name, count) in enumerate(top))
         await q.message.reply_text(text, reply_markup=back_menu())
     elif q.data == "withdraw":
-        await q.message.reply_text("💸 Для вывода награды напиши администратору и укажи тип награды (Telegram Stars или Black Coin), сумму и реквизиты. Автоматический вывод подключим отдельно.", reply_markup=back_menu())
-        if ADMIN_ID:
-            await context.bot.send_message(ADMIN_ID, f"💸 Запрос на вывод награды\n\n👤 Профиль пользователя\n🆔 ID: {user.id}\n👤 Ник: @{user.username or 'не задан'}\n⭐ Баланс: {row[0]}\n👥 Приглашено: {row[1]}")
+        if row[0] < 15:
+            await q.message.reply_text(f"⛔ Недостаточно звёзд для вывода.\\n\\nМинимальный баланс для вывода — 15 звёзд.\\nТвой баланс: {row[0]} ⭐", reply_markup=back_menu())
+        else:
+            await q.message.reply_text("💸 Заявка на вывод принята. Администратор увидит твой профиль и свяжется с тобой.", reply_markup=back_menu())
+            if ADMIN_ID:
+                await context.bot.send_message(ADMIN_ID, f"💸 Запрос на вывод награды\\n\\n👤 Профиль пользователя\\n🆔 ID: {user.id}\\n👤 Ник: @{user.username or 'не задан'}\\n⭐ Баланс: {row[0]}\\n👥 Приглашено: {row[1]}")
     conn.close()
 
 async def admin_user_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
