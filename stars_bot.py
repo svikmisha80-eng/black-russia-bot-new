@@ -9,6 +9,8 @@ TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL = os.getenv("CHANNEL", "@BlackRussiaStars")
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
 REF_REWARD = int(os.getenv("REF_REWARD", "5"))
+MILESTONE_INVITES = 25
+MILESTONE_REWARD = 15
 DB_PATH = os.getenv("DB_PATH", "stars.db")
 
 logging.basicConfig(level=logging.INFO)
@@ -32,6 +34,9 @@ def claim_referral(conn, user_id):
     if row and row[0] and not row[1]:
         conn.execute("UPDATE users SET invited=invited+1, balance=balance+? WHERE user_id=?", (REF_REWARD, row[0]))
         conn.execute("UPDATE users SET rewarded=1 WHERE user_id=?", (user_id,))
+        invited = conn.execute("SELECT invited FROM users WHERE user_id=?", (row[0],)).fetchone()[0]
+        if invited == MILESTONE_INVITES:
+            conn.execute("UPDATE users SET balance=balance+? WHERE user_id=?", (MILESTONE_REWARD, row[0]))
         conn.commit()
 
 def ensure_user(user):
@@ -112,7 +117,8 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(f"👤 Профиль Black Russia Stars\n\n🆔 ID: {user.id}\n👤 Ник: @{user.username or 'не задан'}\n⭐ Баланс: {row[0]}\n👥 Приглашено: {row[1]}")
     elif q.data == "ref":
         link = f"https://t.me/{context.bot.username}?start=ref{user.id}"
-        await q.message.reply_text(f"🔗 Твоя реферальная ссылка:\n{link}\n\n⭐ За каждого нового пользователя начисляется {REF_REWARD} звёзд.")
+        await q.message.reply_text(f"🔗 Твоя реферальная ссылка:\n{link}\n\n⭐ За каждого нового пользователя начисляется {REF_REWARD} звёзд.
+🎁 Бонус: за 25 приглашённых — ещё {MILESTONE_REWARD} звёзд.")
     elif q.data == "rating":
         top = conn.execute("SELECT username, invited FROM users ORDER BY invited DESC LIMIT 10").fetchall()
         text = "🏆 ТОП приглашений\n\n" + "\n".join(f"{i+1}. {name or 'User'} — {count}" for i, (name, count) in enumerate(top))
