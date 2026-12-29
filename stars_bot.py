@@ -5,6 +5,7 @@ import sqlite3
 import random
 import json
 import html
+from urllib.parse import quote
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo
@@ -223,8 +224,22 @@ async def process_giveaway_join(q, context, user, lot_id):
     conn.close()
     context.user_data.pop(f"captcha_passed_{lot_id}", None)
     if added:
-        ticket_note = f"\\n🎟 Твои билеты в этом конкурсе: {total_tickets} (включая {extra_tickets} дополнительных за приглашения)." if extra_tickets else "\\n🎟 Сейчас у тебя 1 билет. Пригласи ещё 2 друзей, чтобы получить дополнительный!"
-        await send_private("Ты участвуешь в конкурсе! 🎉" + ticket_note)
+        bot_username = (await context.bot.get_me()).username
+        referral_link = f"https://t.me/{bot_username}?start=ref{user.id}"
+        invite_text = "Присоединяйся к конкурсам Black Russia Stars! Подпишись на канал и участвуй."
+        share_url = f"https://t.me/share/url?url={quote(referral_link, safe='')}&text={quote(invite_text, safe='')}"
+        channel_link = channel_url(CHANNEL)
+        ticket_note = (
+            f"\\n🎟 Твои билеты в этом конкурсе: {total_tickets} "
+            f"(включая {extra_tickets} дополнительных за приглашения)."
+            if extra_tickets
+            else "\\n🎟 Сейчас у тебя 1 билет. Пригласи ещё 2 друзей, чтобы получить дополнительный!"
+        )
+        invite_keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("👥 Пригласить друзей", url=share_url)],
+            [InlineKeyboardButton("📢 Перейти в канал", url=channel_link)],
+        ])
+        await send_private("Ты участвуешь в конкурсе! 🎉" + ticket_note + f"\\n\\n🔗 Твоя реферальная ссылка:\\n{referral_link}", reply_markup=invite_keyboard)
     else:
         await send_private("Ты уже участвуешь в этом конкурсе. Удачи! 🍀")
     if added:
