@@ -336,8 +336,15 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
         context.user_data["awaiting_contest_winners"] = False
         await message.reply_text(
             f"✅ Победителей: {winners}.\n\n"
-            "Теперь отправь параметры конкурса в формате:\n"
-            "/contest Название | Приз | @канал_публикации")
+            "📢 В каком канале публикуем конкурс?")
+        conn = db()
+        saved = conn.execute("SELECT id, title, channel FROM saved_channels WHERE user_id=? ORDER BY title COLLATE NOCASE", (update.effective_user.id,)).fetchall()
+        conn.close()
+        if saved:
+            rows = [[InlineKeyboardButton(f"📢 {title}", callback_data=f"contest_publish_{channel_id}")] for channel_id, title, channel in saved]
+            await message.reply_text("Выбери один из сохранённых каналов:", reply_markup=InlineKeyboardMarkup(rows))
+        else:
+            await message.reply_text("Пока нет сохранённых каналов. Укажи канал вручную в команде:\n/contest Название | Приз | @канал_публикации")
         return
     if context.user_data.get("awaiting_contest_button_text"):
         if not message.text or message.text.startswith("/"):
