@@ -126,6 +126,12 @@ def menu(user_id=None):
     return InlineKeyboardMarkup(buttons)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.message:
+        try:
+            if update.message.message_id > 1:
+                await context.bot.delete_message(update.message.chat_id, update.message.message_id)
+        except Exception:
+            pass
     user = update.effective_user
     ensure_user(user)
     conn = db()
@@ -261,6 +267,12 @@ async def process_giveaway_join(q, context, user, lot_id):
 async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
+    # Remove the previous bot screen before showing the next one.
+    try:
+        if q.message:
+            await q.message.delete()
+    except Exception:
+        pass
     user = q.from_user
     ensure_user(user)
     if q.data == "create_contest":
@@ -593,6 +605,12 @@ async def show_contest_review(message, context):
 
 async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
+    # Remove user input in private bot chats to keep the conversation tidy.
+    try:
+        if message and message.chat.type == "private":
+            await message.delete()
+    except Exception:
+        pass
     if context.user_data.get("awaiting_contest_end_time"):
         try:
             end_at = datetime.strptime(message.text.strip(), "%d.%m.%Y %H:%M").replace(tzinfo=ZoneInfo("Europe/Moscow")) if message.text else None
