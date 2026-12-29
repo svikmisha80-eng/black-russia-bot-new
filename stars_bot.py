@@ -23,6 +23,11 @@ def db():
     conn = sqlite3.connect(DB_PATH)
     conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaways (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, prize TEXT NOT NULL, winners INTEGER NOT NULL, channel TEXT NOT NULL, created_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1)""")
+    giveaway_columns_initial = {row[1] for row in conn.execute("PRAGMA table_info(giveaways)").fetchall()}
+    if "end_at" not in giveaway_columns_initial:
+        conn.execute("ALTER TABLE giveaways ADD COLUMN end_at TEXT")
+    if "target_participants" not in giveaway_columns_initial:
+        conn.execute("ALTER TABLE giveaways ADD COLUMN target_participants INTEGER")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_channels (giveaway_id INTEGER NOT NULL, channel TEXT NOT NULL, UNIQUE(giveaway_id, channel))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS saved_channels (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, channel TEXT NOT NULL, title TEXT NOT NULL, UNIQUE(user_id, channel))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_entries (giveaway_id INTEGER NOT NULL, user_id INTEGER NOT NULL, UNIQUE(giveaway_id, user_id))""")
@@ -177,7 +182,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if q.data == "contest_publish_now":
         context.user_data["contest_scheduled_at"] = None
         context.user_data["awaiting_contest_schedule"] = False
-        await q.message.reply_text("Отлично! Отправь параметры конкурса:\n/contest Название | Приз")
+        await ask_contest_end_mode(q.message)
         return
     if q.data == "contest_publish_schedule":
         context.user_data["awaiting_contest_schedule"] = True
@@ -197,6 +202,16 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "Примеры:\n" + example_lines +
             "\n\nВведи дату и время одним сообщением. Публикация будет выполнена автоматически."
         )
+        return
+    if q.data == "contest_end_by_time":
+        context.user_data["awaiting_contest_end_time"] = True
+        context.user_data["awaiting_contest_end_participants"] = False
+        await q.message.reply_text("⏰ Когда завершить конкурс? Отправь дату и время по Москве в формате ДД.ММ.ГГГГ ЧЧ:ММ.")
+        return
+    if q.data == "contest_end_by_participants":
+        context.user_data["awaiting_contest_end_participants"] = True
+        context.user_data["awaiting_contest_end_time"] = False
+        await q.message.reply_text("👥 Сколько участников должно набраться, чтобы конкурс завершился? Отправь целое число.")
         return
     if q.data.startswith("contest_publish_"):
         channel_id = q.data.removeprefix("contest_publish_")
@@ -263,8 +278,12 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             buttons.append([InlineKeyboardButton("🔄 Проверить и участвовать", callback_data=f"lot_join_{lot_id}")])
             await q.message.reply_text("Для участия подпишись на все каналы конкурса:", reply_markup=InlineKeyboardMarkup(buttons))
             return
-        conn=db(); conn.execute("INSERT OR IGNORE INTO giveaway_entries(giveaway_id,user_id) VALUES(?,?)", (lot_id,user.id)); conn.commit(); conn.close()
+        conn=db()
+        conn.execute("INSERT OR IGNORE INTO giveaway_entries(giveaway_id,user_id) VALUES(?,?)", (lot_id,user.id))
+        conn.commit()
+        conn.close()
         await q.answer("Ты участвуешь в конкурсе! 🎉", show_alert=True)
+        await check_giveaway_participant_limit(context.application, lot_id)
         return
     if q.data == "back_menu":
         conn = db()
@@ -353,8 +372,40 @@ async def subscribed_to_channel(context, user_id, channel):
     except Exception:
         return False
 
+async def ask_contest_end_mode(message):
+    await message.reply_text("📩 Как завершить конкурс?", reply_markup=InlineKeyboardMarkup([
+        [InlineKeyboardButton("⏰ По времени", callback_data="contest_end_by_time")],
+        [InlineKeyboardButton("👥 По кол-ву участников", callback_data="contest_end_by_participants")]
+    ]))
+
 async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
+    if context.user_data.get("awaiting_contest_end_time"):
+        try:
+            end_at = datetime.strptime(message.text.strip(), "%d.%m.%Y %H:%M").replace(tzinfo=ZoneInfo("Europe/Moscow")) if message.text else None
+            if end_at is None or end_at <= datetime.now(ZoneInfo("Europe/Moscow")):
+                raise ValueError
+        except ValueError:
+            await message.reply_text("⛔ Укажи будущую дату и время по Москве в формате ДД.ММ.ГГГГ ЧЧ:ММ.")
+            return
+        context.user_data["contest_end_at"] = end_at.isoformat()
+        context.user_data["contest_target_participants"] = None
+        context.user_data["awaiting_contest_end_time"] = False
+        await message.reply_text(f"✅ Конкурс завершится {end_at.strftime('%d.%m.%Y в %H:%M')} по Москве.\nТеперь отправь: /contest Название | Приз")
+        return
+    if context.user_data.get("awaiting_contest_end_participants"):
+        try:
+            target = int(message.text.strip()) if message.text else 0
+            if target < 1 or target > 1000000:
+                raise ValueError
+        except ValueError:
+            await message.reply_text("⛔ Укажи целое число участников от 1 до 1 000 000.")
+            return
+        context.user_data["contest_target_participants"] = target
+        context.user_data["contest_end_at"] = None
+        context.user_data["awaiting_contest_end_participants"] = False
+        await message.reply_text(f"✅ Конкурс завершится, когда наберётся {target} участников.\nТеперь отправь: /contest Название | Приз")
+        return
     if context.user_data.get("awaiting_contest_schedule"):
         try:
             scheduled = datetime.strptime(message.text.strip(), "%d.%m.%Y %H:%M").replace(tzinfo=ZoneInfo("Europe/Moscow")) if message.text else None
@@ -365,7 +416,8 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
             return
         context.user_data["contest_scheduled_at"] = scheduled.isoformat()
         context.user_data["awaiting_contest_schedule"] = False
-        await message.reply_text(f"✅ Запланировано на {scheduled.strftime('%d.%m.%Y в %H:%M')} по Москве.\nТеперь отправь: /contest Название | Приз")
+        await message.reply_text(f"✅ Публикация запланирована на {scheduled.strftime('%d.%m.%Y в %H:%M')} по Москве.")
+        await ask_contest_end_mode(message)
         return
     if context.user_data.get("awaiting_contest_winners"):
         if not message.text or message.text.startswith("/"):
@@ -582,8 +634,8 @@ async def publish_contest_post(context, publish, post, lot_id, button_text, plac
 
 async def finalize_contest(update, context, pending, placement):
     conn = db()
-    cur = conn.execute("INSERT INTO giveaways(title,prize,winners,channel,created_at,creator_id) VALUES(?,?,?,?,?,?)",
-                       (pending["title"], pending["prize"], pending["winners"], pending["publish"], datetime.utcnow().isoformat(), update.effective_user.id))
+    cur = conn.execute("INSERT INTO giveaways(title,prize,winners,channel,created_at,creator_id,end_at,target_participants) VALUES(?,?,?,?,?,?,?,?)",
+                       (pending["title"], pending["prize"], pending["winners"], pending["publish"], datetime.utcnow().isoformat(), update.effective_user.id, context.user_data.get("contest_end_at"), context.user_data.get("contest_target_participants")))
     lot_id = cur.lastrowid
     for ch in pending["checks"].split(","):
         if ch.strip():
@@ -610,6 +662,10 @@ async def finalize_contest(update, context, pending, placement):
         context.user_data.pop("contest_publish_channel", None)
         context.user_data.pop("contest_publish_title", None)
         context.user_data.pop("contest_scheduled_at", None)
+        context.user_data.pop("contest_end_at", None)
+        context.user_data.pop("contest_target_participants", None)
+        context.user_data.pop("awaiting_contest_end_time", None)
+        context.user_data.pop("awaiting_contest_end_participants", None)
         await update.effective_message.reply_text(result_text)
     except Exception as e:
         await update.effective_message.reply_text(f"Конкурс сохранён, но публикация не удалась. Проверь права бота и формат вложений. Ошибка: {e}")
@@ -660,59 +716,78 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("Внизу поста (новая)", callback_data="contest_place_bottom")]
         ]))
 
+async def finish_giveaway(app, lot_id):
+    conn = db()
+    lot = conn.execute("SELECT title, prize, winners, channel, active FROM giveaways WHERE id=?", (lot_id,)).fetchone()
+    if not lot or not lot[4]:
+        conn.close()
+        return False
+    title, prize, winner_count, channel, _ = lot
+    entries = [row[0] for row in conn.execute("SELECT user_id FROM giveaway_entries WHERE giveaway_id=?", (lot_id,)).fetchall()]
+    if not entries:
+        conn.close()
+        return False
+    winners = random.sample(entries, min(winner_count, len(entries)))
+    conn.execute("UPDATE giveaways SET active=0 WHERE id=? AND active=1", (lot_id,))
+    conn.commit()
+    conn.close()
+    mentions = []
+    for uid in winners:
+        try:
+            chat = await app.bot.get_chat(uid)
+            display = chat.first_name or str(uid)
+            mentions.append(f'<a href="tg://user?id={uid}">{display}</a>')
+        except Exception:
+            mentions.append(f'<a href="tg://user?id={uid}">Участник</a>')
+    announcement = (f"🏆 <b>Итоги конкурса #{lot_id}</b>\\n" f"🎁 {title}\\n"
+                    f"Приз: {prize}\\n\\n" f"🍍 Победители:\\n" +
+                    "\\n".join(f"{i+1}. {name}" for i, name in enumerate(mentions)))
+    await app.bot.send_message(chat_id=channel, text=announcement, parse_mode="HTML")
+    log.info("Giveaway %s finished automatically", lot_id)
+    return True
+
+async def check_giveaway_participant_limit(app, lot_id):
+    conn = db()
+    row = conn.execute("SELECT g.target_participants, g.active, COUNT(e.user_id) FROM giveaways g LEFT JOIN giveaway_entries e ON e.giveaway_id=g.id WHERE g.id=? GROUP BY g.id", (lot_id,)).fetchone()
+    conn.close()
+    if row and row[1] and row[0] and row[2] >= row[0]:
+        try:
+            await finish_giveaway(app, lot_id)
+        except Exception:
+            log.exception("Could not finish giveaway %s after participant target", lot_id)
+
 async def admin_draw(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args or not context.args[0].isdigit():
         await update.message.reply_text("Формат: /draw ID_конкурса")
         return
     lot_id = int(context.args[0])
     conn = db()
-    lot = conn.execute("SELECT title, prize, winners, channel, creator_id, active FROM giveaways WHERE id=?", (lot_id,)).fetchone()
+    lot = conn.execute("SELECT creator_id, active FROM giveaways WHERE id=?", (lot_id,)).fetchone()
+    conn.close()
     if not lot:
-        conn.close()
         await update.message.reply_text("Конкурс не найден.")
         return
-    title, prize, winner_count, channel, creator_id, active = lot
+    creator_id, active = lot
     if update.effective_user.id != creator_id and update.effective_user.id != ADMIN_ID:
-        conn.close()
         await update.message.reply_text("⛔ Провести итоги может только создатель конкурса или администратор бота.")
         return
     if not active:
-        conn.close()
         await update.message.reply_text("Итоги этого конкурса уже подведены.")
         return
-    entries = [row[0] for row in conn.execute("SELECT user_id FROM giveaway_entries WHERE giveaway_id=?", (lot_id,)).fetchall()]
-    if not entries:
-        conn.close()
-        await update.message.reply_text("Пока никто не участвует в конкурсе.")
-        return
-    winners = random.sample(entries, min(winner_count, len(entries)))
-    conn.execute("UPDATE giveaways SET active=0 WHERE id=?", (lot_id,))
-    conn.commit()
-    conn.close()
-    mentions = []
-    for uid in winners:
-        try:
-            chat = await context.bot.get_chat(uid)
-            display = chat.first_name or str(uid)
-            mentions.append(f'<a href="tg://user?id={uid}">{display}</a>')
-        except Exception:
-            mentions.append(f'<a href="tg://user?id={uid}">Участник</a>')
-    announcement = (
-        f"🏆 <b>Итоги конкурса #{lot_id}</b>\n"
-        f"🎁 {title}\n"
-        f"Приз: {prize}\n\n"
-        f"🍍 Победители:\n" + "\n".join(f"{i+1}. {name}" for i, name in enumerate(mentions))
-    )
     try:
-        await context.bot.send_message(chat_id=channel, text=announcement, parse_mode="HTML")
-        await update.message.reply_text("✅ Итоги опубликованы в канале:\n" + "\n".join(f"{i+1}. {name}" for i, name in enumerate(mentions)), parse_mode="HTML")
+        if await finish_giveaway(context.application, lot_id):
+            await update.message.reply_text("✅ Итоги опубликованы в канале.")
+        else:
+            await update.message.reply_text("Пока никто не участвует в конкурсе.")
     except Exception as e:
-        await update.message.reply_text(f"Победители выбраны, но не удалось опубликовать итоги. Проверь права бота. Ошибка: {e}")
+        await update.message.reply_text(f"Не удалось опубликовать итоги. Проверь права бота. Ошибка: {e}")
 
 async def scheduled_publication_worker(app):
     while True:
         conn = db()
-        due = conn.execute("SELECT id, payload FROM scheduled_publications WHERE status='pending' AND publish_at<=? ORDER BY id", (datetime.now(ZoneInfo("Europe/Moscow")).isoformat(),)).fetchall()
+        now = datetime.now(ZoneInfo("Europe/Moscow")).isoformat()
+        due = conn.execute("SELECT id, payload FROM scheduled_publications WHERE status='pending' AND publish_at<=? ORDER BY id", (now,)).fetchall()
+        timed_giveaways = conn.execute("SELECT id FROM giveaways WHERE active=1 AND end_at IS NOT NULL AND end_at<=?", (now,)).fetchall()
         conn.close()
         for schedule_id, raw_payload in due:
             try:
@@ -725,6 +800,11 @@ async def scheduled_publication_worker(app):
                 log.info("Scheduled publication %s completed", schedule_id)
             except Exception:
                 log.exception("Scheduled publication %s failed", schedule_id)
+        for (lot_id,) in timed_giveaways:
+            try:
+                await finish_giveaway(app, lot_id)
+            except Exception:
+                log.exception("Timed giveaway %s could not be finished", lot_id)
         await asyncio.sleep(15)
 
 async def post_init(app):
