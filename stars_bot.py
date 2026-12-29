@@ -244,12 +244,27 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "Отправь целое число — например: 1, 3 или 10.",
             parse_mode="HTML")
         return
-    if q.data.startswith("contest_place_"):
-        placement = q.data.removeprefix("contest_place_")
+    if q.data == "contest_review_toggle_place":
+        current = context.user_data.get("contest_button_placement", "classic")
+        context.user_data["contest_button_placement"] = "bottom" if current == "classic" else "classic"
+        await show_contest_review(q.message, context)
+        return
+    if q.data == "contest_review_toggle_captcha":
+        context.user_data["contest_captcha_enabled"] = not bool(context.user_data.get("contest_captcha_enabled", False))
+        await show_contest_review(q.message, context)
+        return
+    if q.data == "contest_review_cancel":
+        for key in list(context.user_data):
+            if key.startswith("contest_") or key.startswith("awaiting_contest_"):
+                context.user_data.pop(key, None)
+        await q.message.reply_text("❌ Создание конкурса отменено.")
+        return
+    if q.data == "contest_review_save":
         pending = context.user_data.get("contest_pending")
         if not pending:
             await q.message.reply_text("Черновик конкурса не найден. Начни создание конкурса заново.")
             return
+        placement = context.user_data.get("contest_button_placement", "classic")
         await finalize_contest(update, context, pending, placement)
         return
     if q.data == "giveaways":
