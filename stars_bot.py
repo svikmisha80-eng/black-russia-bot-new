@@ -174,6 +174,15 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["awaiting_saved_publish_channel"] = True
         await q.message.reply_text("➕ Отправь публичный канал в формате @channelname или перешли сообщение из него. Бот должен быть администратором канала.")
         return
+    if q.data == "contest_publish_now":
+        context.user_data["contest_scheduled_at"] = None
+        context.user_data["awaiting_contest_schedule"] = False
+        await q.message.reply_text("Отлично! Отправь параметры конкурса:\n/contest Название | Приз")
+        return
+    if q.data == "contest_publish_schedule":
+        context.user_data["awaiting_contest_schedule"] = True
+        await q.message.reply_text("🗓 Отправь дату и время по Москве: ДД.ММ.ГГГГ ЧЧ:ММ.\nНапример: 31.12.2026 18:30")
+        return
     if q.data.startswith("contest_publish_"):
         channel_id = q.data.removeprefix("contest_publish_")
         conn = db()
@@ -191,14 +200,6 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 [InlineKeyboardButton("Прямо сейчас", callback_data="contest_publish_now")],
                 [InlineKeyboardButton("Запланировать публикацию", callback_data="contest_publish_schedule")]
             ]))
-        return
-    if q.data == "contest_publish_now":
-        context.user_data["contest_scheduled_at"] = None
-        await q.message.reply_text("Отлично! Отправь параметры конкурса:\n/contest Название | Приз")
-        return
-    if q.data == "contest_publish_schedule":
-        context.user_data["awaiting_contest_schedule"] = True
-        await q.message.reply_text("🗓 Отправь дату и время по Москве: ДД.ММ.ГГГГ ЧЧ:ММ.\nНапример: 31.12.2026 18:30")
         return
     if q.data in ("contest_channels_done", "contest_channels_skip"):
         context.user_data["awaiting_contest_channels"] = False
