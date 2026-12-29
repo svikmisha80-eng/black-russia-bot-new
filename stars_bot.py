@@ -204,10 +204,18 @@ async def process_giveaway_join(q, context, user, lot_id):
     conn = db()
     cur = conn.execute("INSERT OR IGNORE INTO giveaway_entries(giveaway_id,user_id) VALUES(?,?)", (lot_id, user.id))
     added = cur.rowcount > 0
+    referral_row = conn.execute("SELECT invited FROM users WHERE user_id=?", (user.id,)).fetchone()
+    invited_count = referral_row[0] if referral_row else 0
+    extra_tickets = invited_count // 2
+    total_tickets = 1 + extra_tickets
     conn.commit()
     conn.close()
     context.user_data.pop(f"captcha_passed_{lot_id}", None)
-    await q.message.reply_text("Ты участвуешь в конкурсе! 🎉" if added else "Ты уже участвуешь в этом конкурсе. Удачи! 🍀")
+    if added:
+        ticket_note = f"\\n🎟 Твои билеты в этом конкурсе: {total_tickets} (включая {extra_tickets} дополнительных за приглашения)." if extra_tickets else "\\n🎟 Сейчас у тебя 1 билет. Пригласи ещё 2 друзей, чтобы получить дополнительный!"
+        await q.message.reply_text("Ты участвуешь в конкурсе! 🎉" + ticket_note)
+    else:
+        await q.message.reply_text("Ты уже участвуешь в этом конкурсе. Удачи! 🍀")
     if added:
         await check_giveaway_participant_limit(context.application, lot_id)
 
@@ -415,7 +423,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await q.message.reply_text(caption, reply_markup=back_menu())
     elif q.data == "ref":
         link = f"https://t.me/{context.bot.username}?start=ref{user.id}"
-        await q.message.reply_text(f"🔗 Твоя реферальная ссылка:\n{link}\n\n⭐ За каждых 2 новых пользователей начисляется 1 звезда.", reply_markup=back_menu())
+        await q.message.reply_text(f"🔗 Твоя реферальная ссылка:\n{link}\n\n⭐ За каждых 2 новых пользователей начисляется 1 звезда.\n🎟 А ещё за каждых 2 приглашённых друзей ты получаешь +1 дополнительный билет в каждом конкурсе!", reply_markup=back_menu())
     elif q.data == "rating":
         top = conn.execute("SELECT username, invited FROM users ORDER BY invited DESC LIMIT 10").fetchall()
         text = "🏆 ТОП приглашений\n\n" + "\n".join(f"{i+1}. {name or 'User'} — {count}" for i, (name, count) in enumerate(top))
@@ -952,7 +960,12 @@ async def finish_giveaway(app, lot_id):
             conn.close()
             return False
         title, prize, winner_count, channel, _ = lot
-        entries = [row[0] for row in conn.execute("SELECT user_id FROM giveaway_entries WHERE giveaway_id=?", (lot_id,)).fetchall()]
+        participants = conn.execute(
+            "SELECT e.user_id, COALESCE(u.invited, 0) FROM giveaway_entries e LEFT JOIN users u ON u.user_id=e.user_id WHERE e.giveaway_id=?",
+            (lot_id,)
+        ).fetchall()
+        # One base ticket plus one extra ticket for every two verified referrals.
+        entries = [uid for uid, invited in participants for _ in range(1 + invited // 2)]
         conn.close()
         if not entries:
             return False
