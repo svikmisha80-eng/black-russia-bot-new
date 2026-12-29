@@ -188,14 +188,14 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             (timedelta(days=1), "через день"),
             (timedelta(days=7), "через неделю"),
         ]
-        example_lines = "\\n".join(
+        example_lines = "\n".join(
             f"{(moscow_now + delta).strftime('%d.%m.%Y %H:%M')} — {label}"
             for delta, label in examples
         )
         await q.message.reply_text(
-            "🗓 Отправь дату и время публикации по Москве в формате ДД.ММ.ГГГГ ЧЧ:ММ.\\n\\n"
-            "Примеры:\\n" + example_lines +
-            "\\n\\nВведи дату и время одним сообщением. Публикация будет выполнена автоматически."
+            "🗓 Отправь дату и время публикации по Москве в формате ДД.ММ.ГГГГ ЧЧ:ММ.\n\n"
+            "Примеры:\n" + example_lines +
+            "\n\nВведи дату и время одним сообщением. Публикация будет выполнена автоматически."
         )
         return
     if q.data.startswith("contest_publish_"):
