@@ -185,6 +185,25 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await context.bot.send_message(ADMIN_ID, f"Пользователь {user.id} запросил инструкцию по выводу.")
     conn.close()
 
+async def admin_user_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("⛔ Команда доступна только администратору.")
+        return
+    if not context.args:
+        await update.message.reply_text("Укажи Telegram ID или @username пользователя.\\nПример: /user 123456789 или /user @nickname")
+        return
+    target = context.args[0].lstrip("@")
+    conn = db()
+    if target.isdigit():
+        row = conn.execute("SELECT user_id, username, balance, invited, joined_at FROM users WHERE user_id=?", (int(target),)).fetchone()
+    else:
+        row = conn.execute("SELECT user_id, username, balance, invited, joined_at FROM users WHERE username=? OR username=?", (target, "@" + target)).fetchone()
+    conn.close()
+    if not row:
+        await update.message.reply_text("Пользователь не найден в базе бота. Он должен хотя бы один раз запустить бота.")
+        return
+    await update.message.reply_text(f"👤 Профиль пользователя\\n\\n🆔 ID: {row[0]}\\n👤 Ник: @{row[1] or 'не задан'}\\n⭐ Баланс: {row[2]}\\n👥 Приглашено: {row[3]}\\n📅 Регистрация: {row[4] or 'не указана'}")
+
 async def post_init(app):
     me = await app.bot.get_me()
     log.info("Black Russia Stars started as @%s", me.username)
@@ -193,7 +212,7 @@ def main():
     if not TOKEN:
         raise RuntimeError("Set BOT_TOKEN in Railway Variables")
     app = Application.builder().token(TOKEN).post_init(post_init).build()
-    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("start", start))\n    app.add_handler(CommandHandler("user", admin_user_profile))
     app.add_handler(MessageHandler(filters.PHOTO, save_welcome_photo))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.run_polling()
