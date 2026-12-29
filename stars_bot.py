@@ -1,8 +1,9 @@
 import os
 import logging
+import asyncio
 import sqlite3
 from datetime import datetime
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
 TOKEN = os.getenv("BOT_TOKEN")
@@ -141,7 +142,15 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = q.from_user
     ensure_user(user)
     if q.data == "create_contest":
-        await q.message.reply_text("➕ Создать свой конкурс\n\n1) Добавь @BlackfarmBR_bot в свой канал администратором с правом публикации сообщений.\n2) Отправь боту команду в формате:\n/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\n\nПример:\n/contest Розыгрыш Stars | 100 Stars | 3 | @mychannel | @mychannel,@sponsor\n\nПоследний список — каналы, на которые участники должны подписаться. Ты должен быть администратором канала публикации. Бот проверит права и опубликует конкурс.", reply_markup=back_menu())
+        context.user_data["awaiting_contest_content"] = True
+        context.user_data.pop("contest_post", None)
+        await q.message.reply_text(
+            "📝 **Создание конкурса**\n\n"
+            "Отправьте текст для конкурса. Вместе с текстом можно прикрепить **от 1 до 10 фото и видео** или одну GIF и пользоваться разметкой.\n\n"
+            "Если файлов больше одного, пост станет каруселью. Прикрепляйте их в том порядке, в котором они будут листаться.\n\n"
+            "🧃 **Rich-разметка:** с Telegram Premium можно прислать пост из редактора Telegram — с заголовками, таблицами, списками и фото прямо в тексте.\n\n"
+            "После отправки текста и файлов бот попросит параметры конкурса.",
+            parse_mode="Markdown", reply_markup=back_menu())
         return
     if q.data == "giveaways":
         conn = db()
@@ -261,6 +270,84 @@ async def subscribed_to_channel(context, user_id, channel):
     except Exception:
         return False
 
+async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    message = update.effective_message
+    if not context.user_data.get("awaiting_contest_content"):
+        if message.photo:
+            await save_welcome_photo(update, context)
+        return
+    if message.text and message.text.startswith("/"):
+        return
+    if message.animation:
+        await finish_contest_content(update, context, message.caption_html or "", [{"type": "animation", "file_id": message.animation.file_id}])
+        return
+    if message.photo or message.video:
+        key = f"{message.chat_id}:{message.from_user.id}:{message.media_group_id or message.message_id}"
+        groups = context.application.bot_data.setdefault("contest_media_groups", {})
+        group = groups.setdefault(key, {"updates": [], "done": False})
+        group["updates"].append(update)
+        await asyncio.sleep(1.3 if message.media_group_id else 0.2)
+        if group["done"]:
+            return
+        group["done"] = True
+        updates = sorted(group["updates"], key=lambda u: u.effective_message.message_id)
+        groups.pop(key, None)
+        files, post_text = [], ""
+        for item in updates:
+            m = item.effective_message
+            if not post_text:
+                post_text = m.caption_html or ""
+            if m.photo:
+                files.append({"type": "photo", "file_id": m.photo[-1].file_id})
+            elif m.video:
+                files.append({"type": "video", "file_id": m.video.file_id})
+        if len(files) > 10:
+            await message.reply_text("⛔ Можно прикрепить не более 10 фото и видео. Отправь материалы ещё раз одним альбомом.")
+            return
+        await finish_contest_content(update, context, post_text, files)
+        return
+    if message.text:
+        await finish_contest_content(update, context, message.text_html or message.text, [])
+        return
+    await message.reply_text("Отправь текст конкурса, фото, видео или одну GIF-анимацию.")
+
+async def finish_contest_content(update, context, post_text, media):
+    if not post_text and not media:
+        await update.effective_message.reply_text("Не удалось получить текст или вложения. Попробуй ещё раз.")
+        return
+    context.user_data["contest_post"] = {"text": post_text, "media": media}
+    context.user_data["awaiting_contest_content"] = False
+    await update.effective_message.reply_text(
+        "✅ Материалы конкурса получены!\n\n"
+        "Теперь отправь параметры одной командой:\n"
+        "/contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\n\n"
+        "Последнее поле — каналы, на которые нужно подписаться. Если каналов проверки нет, укажи канал публикации."
+    )
+
+async def publish_contest_post(context, publish, post, lot_id):
+    body, media = post.get("text", ""), post.get("media", [])
+    if not media:
+        await context.bot.send_message(chat_id=publish, text=body or "🎁 Новый конкурс", parse_mode="HTML")
+    elif media[0]["type"] == "animation":
+        await context.bot.send_animation(chat_id=publish, animation=media[0]["file_id"], caption=body or None, parse_mode="HTML")
+    elif len(media) == 1:
+        item = media[0]
+        if item["type"] == "photo":
+            await context.bot.send_photo(chat_id=publish, photo=item["file_id"], caption=body or None, parse_mode="HTML")
+        else:
+            await context.bot.send_video(chat_id=publish, video=item["file_id"], caption=body or None, parse_mode="HTML")
+    else:
+        items = []
+        for i, item in enumerate(media):
+            caption = body if i == 0 else None
+            if item["type"] == "photo":
+                items.append(InputMediaPhoto(media=item["file_id"], caption=caption, parse_mode="HTML" if caption else None))
+            else:
+                items.append(InputMediaVideo(media=item["file_id"], caption=caption, parse_mode="HTML" if caption else None))
+        await context.bot.send_media_group(chat_id=publish, media=items)
+    await context.bot.send_message(chat_id=publish, text="🎉 Участвуй в конкурсе и проверь подписку на каналы!",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")]]))
+
 async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(context.args)<4:
         await update.message.reply_text("Создать конкурс: /contest Название | Приз | Количество_победителей | @канал_публикации | @канал1,@канал2\nПример: /contest Летний розыгрыш | 100 Stars | 3 | @mychannel | @mychannel,@sponsor")
@@ -288,10 +375,14 @@ async def admin_giveaway(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if ch.strip(): conn.execute("INSERT OR IGNORE INTO giveaway_channels(giveaway_id,channel) VALUES(?,?)",(lot_id,ch.strip()))
     conn.commit(); conn.close()
     try:
-        await context.bot.send_message(chat_id=publish, text=f"🎁 КОНКУРС: {title}\n🏆 Приз: {prize}\n👑 Победителей: {winners}\n\nНажми кнопку ниже, чтобы участвовать и пройти проверку подписок.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")]]))
+        post = context.user_data.pop("contest_post", None)
+        if post:
+            await publish_contest_post(context, publish, post, lot_id)
+        else:
+            await context.bot.send_message(chat_id=publish, text=f"🎁 КОНКУРС: {title}\\n🏆 Приз: {prize}\\n👑 Победителей: {winners}", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🎉 Участвовать", callback_data=f"lot_join_{lot_id}")]]))
         await update.message.reply_text(f"✅ Конкурс #{lot_id} создан и опубликован.")
     except Exception as e:
-        await update.message.reply_text(f"Конкурс сохранён, но публикация не удалась. Проверь, что бот администратор канала. Ошибка: {e}")
+        await update.message.reply_text(f"Конкурс сохранён, но публикация не удалась. Проверь права бота и формат вложений. Ошибка: {e}")
 
 async def post_init(app):
     me = await app.bot.get_me()
@@ -304,7 +395,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("user", admin_user_profile))
     app.add_handler(CommandHandler("contest", admin_giveaway))
-    app.add_handler(MessageHandler(filters.PHOTO, save_welcome_photo))
+    app.add_handler(MessageHandler((filters.TEXT & ~filters.COMMAND) | filters.PHOTO | filters.VIDEO | filters.ANIMATION, contest_content_message))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.run_polling()
 
