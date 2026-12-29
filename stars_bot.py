@@ -182,7 +182,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif q.data == "withdraw":
         await q.message.reply_text("💸 Для вывода награды напиши администратору и укажи тип награды (Telegram Stars или Black Coin), сумму и реквизиты. Автоматический вывод подключим отдельно.", reply_markup=back_menu())
         if ADMIN_ID:
-            await context.bot.send_message(ADMIN_ID, f"Пользователь {user.id} запросил инструкцию по выводу.")
+            await context.bot.send_message(ADMIN_ID, f"💸 Запрос на вывод награды\n\n👤 Профиль пользователя\n🆔 ID: {user.id}\n👤 Ник: @{user.username or 'не задан'}\n⭐ Баланс: {row[0]}\n👥 Приглашено: {row[1]}")
     conn.close()
 
 async def admin_user_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -212,7 +212,8 @@ def main():
     if not TOKEN:
         raise RuntimeError("Set BOT_TOKEN in Railway Variables")
     app = Application.builder().token(TOKEN).post_init(post_init).build()
-    app.add_handler(CommandHandler("start", start))\n    app.add_handler(CommandHandler("user", admin_user_profile))
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("user", admin_user_profile))
     app.add_handler(MessageHandler(filters.PHOTO, save_welcome_photo))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.run_polling()
