@@ -118,6 +118,7 @@ def menu(user_id=None):
          InlineKeyboardButton("💸 Вывод награды", callback_data="withdraw")],
         [InlineKeyboardButton("📢 Наш канал", url=f"https://t.me/{CHANNEL.lstrip('@')}")],
         [InlineKeyboardButton("⭐ Отзывы", url="https://t.me/SHRinckoOTZ")],
+        [InlineKeyboardButton("🛡 Гарант", url="https://t.me/SHRincko")],
         [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways")]
     ]
     buttons.append([InlineKeyboardButton("➕ Создать конкурс", callback_data="create_contest")])
