@@ -185,7 +185,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["contest_publish_channel"] = saved[0]
         context.user_data["contest_publish_title"] = saved[1]
         await q.message.reply_text(
-            f"✅ Канал публикации выбран: {saved[1]} ({saved[0]}).\\n\\n"
+            f"✅ Канал публикации выбран: {saved[1]} ({saved[0]}).\n\n"
             "🕒 Когда нужно опубликовать конкурс?",
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton("Прямо сейчас", callback_data="contest_publish_now")],
@@ -194,11 +194,11 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if q.data == "contest_publish_now":
         context.user_data["contest_scheduled_at"] = None
-        await q.message.reply_text("Отлично! Отправь параметры конкурса:\\n/contest Название | Приз")
+        await q.message.reply_text("Отлично! Отправь параметры конкурса:\n/contest Название | Приз")
         return
     if q.data == "contest_publish_schedule":
         context.user_data["awaiting_contest_schedule"] = True
-        await q.message.reply_text("🗓 Отправь дату и время по Москве: ДД.ММ.ГГГГ ЧЧ:ММ.\\nНапример: 31.12.2026 18:30")
+        await q.message.reply_text("🗓 Отправь дату и время по Москве: ДД.ММ.ГГГГ ЧЧ:ММ.\nНапример: 31.12.2026 18:30")
         return
     if q.data in ("contest_channels_done", "contest_channels_skip"):
         context.user_data["awaiting_contest_channels"] = False
@@ -349,7 +349,7 @@ async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_
             return
         context.user_data["contest_scheduled_at"] = scheduled.isoformat()
         context.user_data["awaiting_contest_schedule"] = False
-        await message.reply_text(f"✅ Запланировано на {scheduled.strftime('%d.%m.%Y в %H:%M')} по Москве.\\nТеперь отправь: /contest Название | Приз")
+        await message.reply_text(f"✅ Запланировано на {scheduled.strftime('%d.%m.%Y в %H:%M')} по Москве.\nТеперь отправь: /contest Название | Приз")
         return
     if context.user_data.get("awaiting_contest_winners"):
         if not message.text or message.text.startswith("/"):
@@ -575,7 +575,7 @@ async def finalize_contest(update, context, pending, placement):
     conn.commit()
     conn.close()
     try:
-        post = context.user_data.pop("contest_post", None) or {"text": f"🎁 КОНКУРС: {pending['title']}\\n🏆 Приз: {pending['prize']}\\n👑 Победителей: {pending['winners']}", "media": []}
+        post = context.user_data.pop("contest_post", None) or {"text": f"🎁 КОНКУРС: {pending['title']}\n🏆 Приз: {pending['prize']}\n👑 Победителей: {pending['winners']}", "media": []}
         button_text = context.user_data.get("contest_button_text", "🎉 Участвовать")
         scheduled_at = context.user_data.get("contest_scheduled_at")
         if scheduled_at:
