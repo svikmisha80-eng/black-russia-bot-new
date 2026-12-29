@@ -294,7 +294,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if owner.status not in ("administrator", "creator"):
                 await q.message.reply_text("⛔ Ты должен быть администратором выбранного канала.")
                 return
-            if bot_member.status not in ("administrator", "creator") or (hasattr(bot_member, "can_post_messages") and not bot_member.can_post_messages):
+            if bot_member.status not in ("administrator", "creator") or (getattr(bot_member, "can_post_messages", None) is False):
                 await q.message.reply_text("⛔ Добавь бота администратором выбранного канала с правом публикации сообщений.")
                 return
         except Exception:
