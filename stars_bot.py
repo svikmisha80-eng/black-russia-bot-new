@@ -105,6 +105,7 @@ async def save_welcome_photo(update: Update, context: ContextTypes.DEFAULT_TYPE)
     conn = db()
     conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('welcome_photo', ?)", (photo_id,))
     conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('profile_photo', ?)", (photo_id,))
+    conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('withdraw_photo', ?)", (photo_id,))
     conn.commit()
     conn.close()
     await update.message.reply_text("✅ Фото сохранено. Теперь оно будет показываться в первом меню бота.")
@@ -140,7 +141,12 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text = "🏆 ТОП приглашений\n\n" + "\n".join(f"{i+1}. {name or 'User'} — {count}" for i, (name, count) in enumerate(top))
         await q.message.reply_text(text)
     elif q.data == "withdraw":
-        await q.message.reply_text("💸 Для вывода награды напиши администратору и укажи тип награды (Telegram Stars или Black Coin), сумму и реквизиты. Автоматический вывод подключим отдельно.")
+        banner = conn.execute("SELECT value FROM settings WHERE key='withdraw_photo'").fetchone()
+        caption = "💸 Прайс и условия вывода наград. Для оформления вывода напиши администратору."
+        if banner:
+            await q.message.reply_photo(photo=banner[0], caption=caption)
+        else:
+            await q.message.reply_text(caption + "\\n\\nBlack Coin: 25 приглашённых = 50 BC. Вывод от 100 BC.\\nTelegram Stars: 2 приглашённых = 1 Star. Вывод от 15 Stars.")
         if ADMIN_ID:
             await context.bot.send_message(ADMIN_ID, f"Пользователь {user.id} запросил инструкцию по выводу.")
     conn.close()
