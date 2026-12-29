@@ -18,6 +18,8 @@ REFERRAL_STAR_REWARD = 1
 DB_PATH = os.getenv("DB_PATH", "stars.db")
 
 logging.basicConfig(level=logging.INFO)
+# Avoid logging Telegram API request URLs, which contain the bot token.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger(__name__)
 
 def db():
