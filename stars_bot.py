@@ -380,6 +380,30 @@ async def ask_contest_end_mode(message):
         [InlineKeyboardButton("👥 По кол-ву участников", callback_data="contest_end_by_participants")]
     ]))
 
+async def show_contest_review(message, context):
+    pending = context.user_data.get("contest_pending")
+    if not pending:
+        await message.reply_text("Черновик конкурса не найден. Начни создание конкурса заново.")
+        return
+    if context.user_data.get("contest_end_at"):
+        end = datetime.fromisoformat(context.user_data["contest_end_at"]).astimezone(ZoneInfo("Europe/Moscow"))
+        end_line = f"⏰ Конкурс завершится: {end.strftime('%d.%m.%Y в %H:%M')} (МСК)"
+    else:
+        target = context.user_data.get("contest_target_participants")
+        end_line = f"👍 Конкурс завершится, когда количество участников станет равно {target}"
+    placement = context.user_data.get("contest_button_placement", "classic")
+    placement_label = "под постом" if placement == "classic" else "внизу поста"
+    captcha = bool(context.user_data.get("contest_captcha_enabled", False))
+    review = ("Внимательно перепроверьте конкурс\n\n" + end_line +
+        f"\n\n📩 Количество победителей: {pending['winners']}" +
+        f"\n\n🧃 <b>Кнопка участия: {placement_label}.</b> Поменять место кнопки можно кнопкой «Расположение кнопки» ниже." +
+        f"\n\n🛡 Капча: {'включена' if captcha else 'выключена'}")
+    await message.reply_text(review, parse_mode="HTML", reply_markup=InlineKeyboardMarkup([
+        [InlineKeyboardButton(f"1️⃣ Расположение кнопки: {placement_label}", callback_data="contest_review_toggle_place")],
+        [InlineKeyboardButton(f"2️⃣ Использовать капчу: {'ВКЛ' if captcha else 'ВЫКЛ'}", callback_data="contest_review_toggle_captcha")],
+        [InlineKeyboardButton("💾 Сохранить конкурс", callback_data="contest_review_save")],
+        [InlineKeyboardButton("❌ Отмена", callback_data="contest_review_cancel")]]))
+
 async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
     if context.user_data.get("awaiting_contest_end_time"):
