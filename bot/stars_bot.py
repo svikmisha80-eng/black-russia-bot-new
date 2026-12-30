@@ -14,6 +14,8 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Mess
 
 TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL = os.getenv("CHANNEL", "@BlackRussiaStars")
+REQUIRED_CHANNEL = "@promo_blackru"
+REQUIRED_CHANNEL_URL = "https://t.me/promo_blackru"
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
 REFERRALS_PER_STAR = 2
 REFERRAL_STAR_REWARD = 1
@@ -111,11 +113,16 @@ async def get_bot_membership(context, chat_id):
         log.exception("Could not verify bot administrator status in chat %s", chat_id)
         raise RuntimeError(f"Telegram не подтвердил права бота. getChatMember: {first_error}; список администраторов: {fallback_error}") from fallback_error
 async def subscribed(context, user_id):
-    try:
-        member = await context.bot.get_chat_member(CHANNEL, user_id)
-        return member.status in ("member", "administrator", "creator")
-    except Exception:
-        return False
+    """Require membership in both the bot channel and promo channel."""
+    for channel in (CHANNEL, REQUIRED_CHANNEL):
+        try:
+            member = await context.bot.get_chat_member(channel, user_id)
+            if member.status not in ("member", "administrator", "creator"):
+                return False
+        except Exception:
+            log.warning("Subscription check failed for %s / user %s", channel, user_id, exc_info=True)
+            return False
+    return True
 
 def back_menu():
     return InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Вернуться в меню", callback_data="back_menu")]])
@@ -163,13 +170,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     conn.close()
     if not await subscribed(context, user.id):
         keyboard = InlineKeyboardMarkup([
-            [InlineKeyboardButton("📢 Подписаться на канал", url=f"https://t.me/{CHANNEL.lstrip('@')}")],
+            [InlineKeyboardButton("📢 Подписаться на канал Black Russia Stars", url=f"https://t.me/{CHANNEL.lstrip('@')}")],
+            [InlineKeyboardButton("📢 Подписаться на обязательный канал", url=REQUIRED_CHANNEL_URL)],
             [InlineKeyboardButton("✅ Проверить подписку", callback_data="check_sub")]
         ])
         conn = db()
         banner = conn.execute("SELECT value FROM settings WHERE key='welcome_photo'").fetchone()
         conn.close()
-        caption = "⭐ Добро пожаловать в Black Russia Stars!\n\nПодпишись на канал, чтобы пользоваться ботом."
+        caption = "⭐ Добро пожаловать в Black Russia Stars!\n\nЧтобы пользоваться ботом, подпишись на оба канала:\n• Black Russia Stars\n• @promo_blackru"
         if banner:
             await update.message.reply_photo(photo=banner[0], caption=caption, reply_markup=keyboard)
         else:
