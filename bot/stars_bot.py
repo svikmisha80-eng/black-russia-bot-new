@@ -9,7 +9,7 @@ import psycopg2
 from urllib.parse import quote
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
 TOKEN = os.getenv("BOT_TOKEN")
@@ -120,6 +120,12 @@ async def subscribed(context, user_id):
 def back_menu():
     return InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Вернуться в меню", callback_data="back_menu")]])
 
+def game_reply_keyboard():
+    """Persistent launch button shown beside the message input in private chat."""
+    if MINI_APP_URL:
+        return ReplyKeyboardMarkup([[KeyboardButton("🎮 ИГРАТЬ", web_app=WebAppInfo(url=MINI_APP_URL))]], resize_keyboard=True, is_persistent=True, input_field_placeholder="Нажми ИГРАТЬ, чтобы открыть игру")
+    return ReplyKeyboardMarkup([[KeyboardButton("🎮 ИГРАТЬ")]], resize_keyboard=True, is_persistent=True)
+
 def menu(user_id=None):
     buttons = [
         [InlineKeyboardButton("🔴 EMPIRE SWAROVSKI", web_app=WebAppInfo(url=MINI_APP_URL))] if MINI_APP_URL else [],
@@ -168,6 +174,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_photo(photo=banner[0], caption=caption, reply_markup=keyboard)
         else:
             await update.message.reply_text(caption, reply_markup=keyboard)
+        await update.message.reply_text("🎮 Кнопка запуска игры всегда под строкой ввода:", reply_markup=game_reply_keyboard())
         return
     # Credit referral also when the invitee was already subscribed before opening the bot.
     credit_referral(user.id)
@@ -177,8 +184,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     caption = "⭐ Black Russia Stars\nЗарабатывай награды, приглашая друзей!"
     if banner:
         await update.message.reply_photo(photo=banner[0], caption=caption, reply_markup=menu(user.id))
+        await update.message.reply_text("🎮 Играй в Empire Swarovski прямо отсюда!", reply_markup=game_reply_keyboard())
     else:
         await update.message.reply_text(caption, reply_markup=menu())
+        await update.message.reply_text("🎮 Играй в Empire Swarovski прямо отсюда!", reply_markup=game_reply_keyboard())
 
 
 async def save_welcome_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
