@@ -318,6 +318,13 @@ button:focus-visible{outline:2px solid #ffe6a0;outline-offset:3px}@media(hover:h
 body{animation:none!important;background-position:0 0!important}
 body:after{animation:none!important;background-position:0 0!important;transform:none!important}
 .casino-decor .float-coin,.casino-decor .float-chip,.float-coin,.float-chip,.brandmark,.brandmark:after,.hero:before{animation:none!important;translate:0 0!important;rotate:0deg!important;transform:none!important;will-change:auto!important}
+
+/* Barely visible snowfall — separate from the fixed decorative artwork. */
+#empireSoftSnow{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden;opacity:.13}
+#empireSoftSnow:before,#empireSoftSnow:after{content:"";position:absolute;inset:-22vh 0 0;background-repeat:repeat;background-size:190px 190px;background-image:radial-gradient(1px 1px at 18px 26px,rgba(255,255,255,.9) 98%,transparent),radial-gradient(1px 1px at 102px 88px,rgba(235,242,255,.75) 98%,transparent),radial-gradient(1px 1px at 156px 144px,rgba(255,255,255,.7) 98%,transparent);animation:empireSoftSnowFall 42s linear infinite}
+#empireSoftSnow:after{opacity:.55;background-size:270px 270px;background-position:80px 30px;animation-duration:58s;animation-direction:reverse}
+@keyframes empireSoftSnowFall{from{transform:translate3d(0,-5vh,0)}to{transform:translate3d(10px,18vh,0)}}
+@media(prefers-reduced-motion:reduce){#empireSoftSnow:before,#empireSoftSnow:after{animation:none!important}}
 </style></head><body><div class="casino-decor" aria-hidden="true"><i class="float-coin coin-a">₽</i><i class="float-chip chip-a">★</i><i class="float-coin coin-b">₽</i><i class="float-chip chip-b">7</i><i class="float-coin coin-c">₽</i><i class="float-chip chip-c">★</i><i class="float-coin coin-d">₽</i><i class="float-chip chip-d">7</i></div><div class="wrap">
 <div class="nav" aria-label="Навигация по игре"><button class="active nav-home" onclick="tab('home',this)"><span class="nav-icon">⌂</span><span class="nav-label">Главная</span></button><button onclick="tab('work',this)"><span class="nav-icon">💼</span><span class="nav-label">Работа</span></button><button onclick="tab('shop',this)"><span class="nav-icon">🏪</span><span class="nav-label">Магазин</span></button><button onclick="tab('casino',this)"><span class="nav-icon">🎲</span><span class="nav-label">Казино</span></button><button onclick="tab('profile',this)"><span class="nav-icon">👤</span><span class="nav-label">Профиль</span></button></div>
 <div class="top"><div class="brand"><div class="brandmark">♛</div><div class="logo">EMPIRE<span>SWAROVSKI</span></div></div><div class="pill">👤 <span id="nick">Игрок</span></div></div>
@@ -568,4 +575,7 @@ document.addEventListener('click',function(event){
   if(navigator.vibrate)navigator.vibrate(14);
  }catch(e){}
 },true);
+</script><script>
+/* Subtle ambient snow only; decorative artwork remains stationary. */
+(()=>{const addSnow=()=>{if(!document.getElementById('empireSoftSnow')){const layer=document.createElement('div');layer.id='empireSoftSnow';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addSnow,{once:true});else addSnow()})();
 </script></body></html>
