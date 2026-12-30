@@ -1251,17 +1251,11 @@ async def scheduled_publication_worker(app):
 async def post_init(app):
     me = await app.bot.get_me()
     log.info("Black Russia Stars started as @%s", me.username)
-    if MINI_APP_URL:
-        try:
-            await app.bot.set_chat_menu_button(
-                menu_button=MenuButtonWebApp(
-                    text="ИГРАТЬ",
-                    web_app=WebAppInfo(url=MINI_APP_URL)
-                )
-            )
-            log.info("Telegram chat menu button configured as ИГРАТЬ")
-        except Exception:
-            log.exception("Could not configure Telegram ИГРАТЬ menu button")
+    try:
+        await app.bot.set_chat_menu_button(menu_button=MenuButtonWebApp())
+        log.info("Telegram chat menu button reset to default")
+    except Exception:
+        log.exception("Could not reset Telegram chat menu button")
     app.bot_data["scheduled_publication_task"] = asyncio.create_task(scheduled_publication_worker(app))
 
 async def post_shutdown(app):
