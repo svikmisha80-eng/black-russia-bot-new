@@ -490,7 +490,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if q.data == "profile":
         banner = conn.execute("SELECT value FROM settings WHERE key='profile_photo'").fetchone()
         caption = f"👤 Профиль Black Russia Stars\\n\\n🆔 ID: {user.id}\\n👤 Ник: @{user.username or 'не задан'}\\n⭐ Баланс: {row[0]}\\n👥 Приглашено: {row[1]}"
-        profile_keyboard = InlineKeyboardMarkup([[InlineKeyboardButton("🎟 Промокод", callback_data="promo")], [InlineKeyboardButton("⬅️ Вернуться в меню", callback_data="back_menu")]])
+        profile_keyboard = InlineKeyboardMarkup(([ [InlineKeyboardButton("🎮 ИГРАТЬ EMPIRE SWAROVSKI", web_app=WebAppInfo(url=MINI_APP_URL))] ] if MINI_APP_URL else []) + [[InlineKeyboardButton("🎟 Промокод", callback_data="promo")], [InlineKeyboardButton("⬅️ Вернуться в меню", callback_data="back_menu")]])
         if banner:
             await q.message.reply_photo(photo=banner[0], caption=caption, reply_markup=profile_keyboard)
         else:
