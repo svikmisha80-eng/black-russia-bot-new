@@ -240,7 +240,7 @@ function stopAutoSpinAtNumber(n){
  const angleOf=m=>{if(!m||m==='none')return 0;const v=m.match(/matrix\(([^)]+)\)/);if(!v)return 0;const p=v[1].split(',').map(Number);return Math.atan2(p[1],p[0])*180/Math.PI};
  const current=angleOf(wheelMatrix),ballCurrent=angleOf(ballMatrix);
  wheel.classList.remove('auto-spinning');ball.classList.remove('auto-spinning');
- wheel.style.transform='rotate('+current+'deg)';ball.style.transform='rotate('+ballCurrent+'deg)';
+ wheel.style.transform='rotate('+current+'deg)';ball._angle=ballCurrent;ball.style.transform='rotate('+ballCurrent+'deg)';
  void wheel.offsetWidth;
  rouletteWheelRotation=current;
  rouletteAnimateTo(n);
@@ -262,7 +262,7 @@ function rouletteAnimateTo(n){
  const idx=rouletteOrder.indexOf(n),slice=360/37,target=((360-(idx*slice))%360);
  rouletteWheelRotation+=1800+target;wheel.style.transition='transform 10s cubic-bezier(.08,.72,.08,1)';ball.style.transition='transform 10s cubic-bezier(.12,.7,.08,1)';
  wheel.style.transform='rotate('+rouletteWheelRotation+'deg)';
- ball.style.transform='rotate('+(ball._angle||0-3600)+'deg)';
+ ball.style.transform='rotate('+((ball._angle||0)-3600)+'deg)';
 }
 async function placeRouletteBet(){
  if(rouletteBusy)return;
@@ -285,7 +285,7 @@ async function placeRouletteBet(){
   msg.innerHTML=d.won?'🎉 <b>ПОБЕДА!</b> '+textResult+'. Выплата: <b>'+Number(d.payout).toLocaleString('ru-RU')+' ₽</b>':'<b>Не повезло.</b> '+textResult+'. Ставка: '+Number(stake).toLocaleString('ru-RU')+' ₽';
   last.textContent=textResult+' · '+(d.won?'Выигрыш '+Number(d.payout).toLocaleString('ru-RU')+' ₽':'Ставка не сыграла');last.className='roulette-message '+(d.won?'win':'lose');
   timer.textContent='РАУНД ЗАВЕРШЁН · '+d.number+' · СЛЕДУЮЩИЙ ЗАПУСК АВТОМАТИЧЕСКИ';casinoHaptic(d.won?'end':'start');
-  rouletteAutoRestart=setTimeout(()=>{result.textContent='?';result.className='roulette-result';startRouletteAutoSpin()},2500);
+  rouletteAutoRestart=setTimeout(()=>{rouletteAutoRestart=null;rouletteBusy=false;result.textContent='?';result.className='roulette-result';startRouletteAutoSpin()},2500);
  }catch(e){
   const wheel=document.getElementById('rouletteWheel'),ball=document.getElementById('rouletteBallOrbit');
   wheel.style.transition='none';ball.style.transition='none';msg.className='roulette-message lose';msg.textContent=e.message||'Не удалось принять ставку.';last.textContent='Ставка не принята';timer.textContent='СТАВКУ НЕ УДАЛОСЬ ПРИНЯТЬ';
