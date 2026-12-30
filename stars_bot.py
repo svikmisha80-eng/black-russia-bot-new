@@ -1081,11 +1081,8 @@ async def publish_games(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.effective_message.reply_text("⛔ Команда доступна только администраторам канала @promo_blackru.")
             return
         await get_bot_membership(context, "@promo_blackru")
-        # Channel posts cannot contain Telegram Web App buttons. Send users to
-        # the bot first; its private-chat menu has the authenticated Web App button.
-        keyboard = InlineKeyboardMarkup([
-            [InlineKeyboardButton("🎮 ИГРАТЬ", url="https://t.me/BlackfarmBR_bot?start=play")]
-        ])
+        # Publish the announcement without a Play button.
+        keyboard = None
         announcement = (
             "🎰 <b>НОВИНКА В EMPIRE SWAROVSKI!</b>\n\n"
             "В игру добавлены казино-игры:\n"
