@@ -128,6 +128,45 @@ body{position:relative}
 @keyframes rouletteBallAuto{from{transform:rotate(0)}to{transform:rotate(-360deg)}}
 .roulette-spin{animation:rouletteButtonGlow 2s ease-in-out infinite alternate}
 @keyframes rouletteButtonGlow{from{box-shadow:0 5px 14px #0005}to{box-shadow:0 0 22px #e6b64b88}}
+
+/* Compact roulette betting layout for phone screens */
+.roulette-screen{padding:4px 0 calc(112px + env(safe-area-inset-bottom));}
+.roulette-screen>.backbtn{margin:0 0 6px;padding:7px 10px;font-size:10px}
+.roulette-hero{padding:8px 9px 8px;border-radius:13px}
+.roulette-kicker{font-size:7px;letter-spacing:2px}
+.roulette-heading{font-size:17px;margin:2px 0}
+.roulette-caption{display:none}
+.roulette-wheel-wrap{width:min(174px,46vw);margin:5px auto 4px}
+.roulette-wheel{border-width:5px}
+.roulette-wheel:before{border-width:3px}
+.roulette-wheel:after{border-width:3px}
+.roulette-ball{width:9px;height:9px;margin-left:-4.5px;top:5px}
+.roulette-result{width:37px;height:37px;font-size:17px;border-width:2px}
+.roulette-pointer{border-left-width:6px;border-right-width:6px;border-top-width:17px;left:calc(50% - 6px)}
+.roulette-wheel-label{font-size:7px;letter-spacing:1px}
+.roulette-balance{margin-top:5px;padding:6px 9px;font-size:9px}
+.roulette-balance b{font-size:13px}
+.roulette-panel{margin-top:6px;padding:8px;border-radius:11px}
+.roulette-panel-title{font-size:10px;margin-bottom:5px;letter-spacing:.3px}
+.roulette-bets{gap:4px}
+.roulette-bet{min-height:32px;padding:4px 2px;font-size:9px;border-radius:7px}
+.roulette-bet small{font-size:7px;margin-top:1px}
+.roulette-number-grid{gap:3px;margin-top:5px}
+.roulette-number{padding:5px 0;font-size:9px;border-radius:5px}
+.roulette-stake-row{gap:5px}
+.roulette-stake-row .casino-input{font-size:12px;padding:8px 7px;min-height:34px}
+.roulette-panel .casino-label{font-size:8px;margin-bottom:3px}
+.roulette-spin{margin-top:6px;padding:10px;font-size:11px}
+.roulette-message{margin-top:6px;padding:7px;font-size:9px;line-height:1.35}
+.roulette-odds{font-size:7px;line-height:1.25;margin-top:5px}
+#rouletteLastResult{display:none}
+@media(max-width:390px){
+ .roulette-wheel-wrap{width:min(158px,43vw)}
+ .roulette-panel{padding:7px}
+ .roulette-bet{min-height:29px;font-size:8px}
+ .roulette-number{padding:4px 0;font-size:8px}
+ .roulette-screen{padding-bottom:105px}
+}
 </style></head><body><div class="casino-decor" aria-hidden="true"><i class="float-coin coin-a">₽</i><i class="float-chip chip-a">★</i><i class="float-coin coin-b">₽</i><i class="float-chip chip-b">7</i><i class="float-coin coin-c">₽</i><i class="float-chip chip-c">★</i><i class="float-coin coin-d">₽</i><i class="float-chip chip-d">7</i></div><div class="wrap">
 <div class="nav" aria-label="Навигация по игре"><button class="active nav-home" onclick="tab('home',this)"><span class="nav-icon">⌂</span><span class="nav-label">Главная</span></button><button onclick="tab('work',this)"><span class="nav-icon">💼</span><span class="nav-label">Работа</span></button><button onclick="tab('shop',this)"><span class="nav-icon">🏪</span><span class="nav-label">Магазин</span></button><button onclick="tab('casino',this)"><span class="nav-icon">🎲</span><span class="nav-label">Казино</span></button><button onclick="tab('profile',this)"><span class="nav-icon">👤</span><span class="nav-label">Профиль</span></button></div>
 <div class="top"><div class="brand"><div class="brandmark">♛</div><div class="logo">EMPIRE<span>SWAROVSKI</span></div></div><div class="pill">👤 <span id="nick">Игрок</span></div></div>
