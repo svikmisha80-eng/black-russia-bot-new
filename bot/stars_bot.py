@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
+from bunker_game import bunker_cmd, bunker_start_cmd, bunker_vote_cmd, bunker_next_cmd, bunker_callback
 
 TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL = os.getenv("CHANNEL", "@BlackRussiaStars")
@@ -265,6 +266,9 @@ async def process_giveaway_join(q, context, user, lot_id):
 
 async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
+    if q.data.startswith("bunker_"):
+        await bunker_callback(q, context)
+        return
     await q.answer()
     # Remove the previous bot screen before showing the next one.
     try:
@@ -1182,6 +1186,10 @@ def main():
     app.add_handler(CommandHandler("contest", admin_giveaway))
     app.add_handler(CommandHandler("draw", admin_draw))
     app.add_handler(CommandHandler("publish_games", publish_games))
+    app.add_handler(CommandHandler("bunker", bunker_cmd))
+    app.add_handler(CommandHandler("bunkerstart", bunker_start_cmd))
+    app.add_handler(CommandHandler("bunkervote", bunker_vote_cmd))
+    app.add_handler(CommandHandler("bunkernext", bunker_next_cmd))
     app.add_handler(MessageHandler((filters.TEXT & ~filters.COMMAND) | filters.PHOTO | filters.VIDEO | filters.ANIMATION, contest_content_message))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.run_polling()
