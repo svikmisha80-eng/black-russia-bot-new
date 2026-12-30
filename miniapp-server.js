@@ -20,7 +20,7 @@ function verifyInitData(data){
  if(a.length!==b.length||!crypto.timingSafeEqual(a,b))throw Error('Проверка Telegram не пройдена.');
  const raw=p.get('user');if(!raw)throw Error('Telegram не передал данные игрока.');
  const u=JSON.parse(raw);if(!u.id)throw Error('Не найден ID Telegram.');
- return{id:String(u.id),name:[u.first_name,u.last_name].filter(Boolean).join(' ').slice(0,80)||'Игрок'};
+ return{id:String(u.id),name:[u.first_name,u.last_name].filter(Boolean).join(' ').slice(0,80)||'Игрок',first_name:u.first_name||'',last_name:u.last_name||'',username:u.username||'',photo_url:u.photo_url||''};
 }
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 function readBody(req){return new Promise((ok,no)=>{let s='';req.on('data',c=>{s+=c;if(s.length>16000)no(Error('Слишком большой запрос.'));});req.on('end',()=>{try{ok(s?JSON.parse(s):{});}catch(e){no(Error('Некорректный JSON.'));}});req.on('error',no);});}
@@ -39,6 +39,7 @@ function newCode(){return crypto.randomBytes(4).toString('hex').toUpperCase().sl
 async function api(req,res,url){
  try{
  const u=await auth(req),m=req.method||'GET',p=url.pathname.split('/').filter(Boolean);
+ if(url.pathname==='/api/profile'&&m==='GET'){const q=await pool.query('SELECT balance,selected_server FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{user:{id:u.id,first_name:u.first_name,last_name:u.last_name,username:u.username,photo_url:u.photo_url},balance:Number(q.rows[0]?.balance||0),serverId:q.rows[0]?.selected_server||null});}
  if(url.pathname==='/api/promo/redeem'&&m==='POST'){
   const body=await readBody(req),code=String(body.code||'').trim().toUpperCase();
   if(!code||code.length>64||!/^[A-Z0-9_-]+$/.test(code))return send(res,400,{error:'Промокод должен содержать только буквы, цифры, дефис или подчёркивание.'});
