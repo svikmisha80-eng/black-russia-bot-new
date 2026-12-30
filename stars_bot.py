@@ -123,8 +123,6 @@ def menu(user_id=None):
         [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways"),
          InlineKeyboardButton("🎮 Мини-игры", callback_data="mini_games")]
     ]
-    if MINI_APP_URL:
-        buttons.insert(0, [InlineKeyboardButton("🚘 Автомобили и сеты", web_app=__import__("telegram").WebAppInfo(url=MINI_APP_URL))])
     buttons.append([InlineKeyboardButton("➕ Создать конкурс", callback_data="create_contest")])
     return InlineKeyboardMarkup(buttons)
 
