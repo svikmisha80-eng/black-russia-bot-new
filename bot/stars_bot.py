@@ -1086,11 +1086,11 @@ async def publish_update(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ])
         announcement = (
             "👑 <b>BLACK RUSSIA | БОЛЬШОЕ ОБНОВЛЕНИЕ</b> 👑\\n\\n"
-            "🚀 Мы провели масштабные доработки нашей мини-игры!\\n\\n"
+            "🚀 Мы провели масштабное обновление нашей мини-игры!\\n\\n"
             "✨ <b>ЧТО НОВОГО?</b>\\n"
             "🎨 Обновили интерфейс — стало красивее, удобнее и эффектнее.\\n"
             "🎰 Добавили новые игры в казино — больше азарта и возможностей испытать удачу!\\n"
-            "🏢 Починили ошибки с бизнесами — игровая система стала стабильнее.\\n"
+            "🏢 Исправили ошибки в системе бизнесов — теперь всё работает стабильнее.\\n"
             "⚡ Исправили баги и улучшили игровой функционал.\\n\\n"
             "🎁 <b>СЕКРЕТНЫЕ ПОДАРКИ</b>\\n"
             "В случайный момент отправляю 🧸 <b>МИШЕК</b> и 🪙 <b>BLACK COIN</b> игрокам из топа рейтинга!\\n"
@@ -1105,7 +1105,7 @@ async def publish_update(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=keyboard,
             disable_web_page_preview=True
         )
-        await update.effective_message.reply_text("✅ Пост обновления опубликован в @promo_blackru с кнопкой «🎮 ИГРАТЬ В BLACK RUSSIA».")
+        await update.effective_message.reply_text("✅ Пост обновления опубликован в @promo_blackru с кнопкой «🎮 ИГРАТЬ SWAROVSKI GAME».")
     except Exception as exc:
         log.exception("Could not publish update announcement")
         await update.effective_message.reply_text(
