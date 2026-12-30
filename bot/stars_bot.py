@@ -1256,6 +1256,24 @@ async def post_init(app):
         log.info("Telegram chat menu button reset to default")
     except Exception:
         log.exception("Could not reset Telegram chat menu button")
+    # Telegram keeps old reply keyboards in users' chats until the bot sends
+    # ReplyKeyboardRemove. Clear it for known users once after this deployment.
+    try:
+        conn = db()
+        user_ids = [row[0] for row in conn.execute("SELECT user_id FROM users").fetchall()]
+        conn.close()
+        for user_id in user_ids:
+            try:
+                await app.bot.send_message(
+                    chat_id=user_id,
+                    text="🎮 Запуск игры — через кнопку 🔴 EMPIRE SWAROVSKI в меню.",
+                    reply_markup=ReplyKeyboardRemove()
+                )
+            except Exception:
+                log.warning("Could not clear reply keyboard for user %s", user_id)
+        log.info("Sent reply-keyboard removal to %s known users", len(user_ids))
+    except Exception:
+        log.exception("Could not clear stored reply keyboards")
     app.bot_data["scheduled_publication_task"] = asyncio.create_task(scheduled_publication_worker(app))
 
 async def post_shutdown(app):
