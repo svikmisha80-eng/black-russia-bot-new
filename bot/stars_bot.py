@@ -1082,7 +1082,7 @@ async def publish_update(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         await get_bot_membership(context, "@promo_blackru")
         keyboard = InlineKeyboardMarkup([
-            [InlineKeyboardButton("🎮 ИГРАТЬ В BLACK RUSSIA", url="https://t.me/BlackfarmBR_bot?startapp")]
+            [InlineKeyboardButton("🎮 ИГРАТЬ SWAROVSKI GAME", url="https://t.me/BlackfarmBR_bot?startapp")]
         ])
         announcement = (
             "👑 <b>BLACK RUSSIA | БОЛЬШОЕ ОБНОВЛЕНИЕ</b> 👑\\n\\n"
