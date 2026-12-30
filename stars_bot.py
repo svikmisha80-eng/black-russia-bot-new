@@ -8,7 +8,7 @@ import html
 from urllib.parse import quote
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo, MenuButtonDefault
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
 TOKEN = os.getenv("BOT_TOKEN")
@@ -1159,6 +1159,8 @@ async def scheduled_publication_worker(app):
         await asyncio.sleep(15)
 
 async def post_init(app):
+    # Reset Telegram chat menu button so the persistent bottom "ИГРАТЬ" button disappears.
+    await app.bot.set_chat_menu_button(menu_button=MenuButtonDefault())
     me = await app.bot.get_me()
     log.info("Black Russia Stars started as @%s", me.username)
     app.bot_data["scheduled_publication_task"] = asyncio.create_task(scheduled_publication_worker(app))
