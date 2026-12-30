@@ -74,7 +74,15 @@ async function api(req,res,url){
   const c=await pool.connect();try{await c.query('BEGIN');const q=await c.query("SELECT * FROM casino_rocket_rounds WHERE telegram_id=$1 AND status='running' ORDER BY id DESC LIMIT 1 FOR UPDATE",[u.id]);if(!q.rowCount)throw Error('Активный раунд не найден.');const r=q.rows[0],elapsed=Math.max(0,(Date.now()-new Date(r.started_at).getTime())/1000),multiplier=Math.round((1+elapsed*.18)*100)/100;if(multiplier>=Number(r.crash_at)){await c.query("UPDATE casino_rocket_rounds SET status='crashed',finished_at=NOW() WHERE id=$1",[r.id]);await c.query('COMMIT');const b=await pool.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{status:'crashed',multiplier:Number(r.crash_at),balance:Number(b.rows[0].balance),payout:0});}const payout=Math.floor(Number(r.stake)*multiplier);await c.query("UPDATE casino_rocket_rounds SET status='cashed_out',cashout_multiplier=$1,payout=$2,finished_at=NOW() WHERE id=$3",[multiplier,payout,r.id]);await c.query('UPDATE casino_users SET balance=balance+$1 WHERE telegram_id=$2',[payout,u.id]);await c.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,$2,'rocket_win')",[u.id,payout]);await c.query('COMMIT');const b=await pool.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{status:'cashed_out',multiplier,payout,balance:Number(b.rows[0].balance)});}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
 
- if(url.pathname==='/api/casino/roulette/spin'&&m==='POST'){
+ if(url.pathname==='/api/casino/slots/spin'&&m==='POST'){
+   const body=await readBody(req),stake=Math.floor(Number(body.stake));
+   if(!Number.isSafeInteger(stake)||stake<100||stake>100000000)return send(res,400,{error:'Ставка должна быть от 100 до 100 000 000 ₽.'});
+   const symbols=['🍒','🍋','💎','🔔','👑','7️⃣'];
+   const reels=[symbols[crypto.randomInt(0,symbols.length)],symbols[crypto.randomInt(0,symbols.length)],symbols[crypto.randomInt(0,symbols.length)]];
+   const won=reels[0]===reels[1]&&reels[1]===reels[2],payout=won?stake*3:0;
+   const c=await pool.connect();try{await c.query('BEGIN');const q=await c.query('SELECT balance FROM casino_users WHERE telegram_id=$1 FOR UPDATE',[u.id]);const balance=Number(q.rows[0].balance);if(balance<stake)throw Error('Недостаточно средств в казино-кошельке.');await c.query('UPDATE casino_users SET balance=balance-$1+$2 WHERE telegram_id=$3',[stake,payout,u.id]);await c.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,$2,'slots_bet')",[u.id,-stake]);if(payout)await c.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,$2,'slots_win')",[u.id,payout]);await c.query('COMMIT');return send(res,200,{reels,won,payout,stake,balance:balance-stake+payout});}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  }
+  if(url.pathname==='/api/casino/roulette/spin'&&m==='POST'){
   const body=await readBody(req),stake=Math.floor(Number(body.stake)),bet=String(body.bet||''),number=Math.floor(Number(body.number));
   const valid=['red','black','even','odd','low','high','dozen1','dozen2','dozen3','number'];
   if(!Number.isSafeInteger(stake)||stake<100||stake>100000000)return send(res,400,{error:'Ставка должна быть от 100 до 100 000 000 ₽.'});
