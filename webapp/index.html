@@ -380,4 +380,14 @@ async function placeRouletteBet(){
   if(!rouletteAutoRestart){rouletteBusy=false;setRouletteChoicesDisabled(false);btn.disabled=false;btn.textContent='🎯 ПОСТАВИТЬ СТАВКУ'}
  }
 }
+
+// Универсальная лёгкая вибрация при нажатии любой кнопки.
+document.addEventListener('click',function(event){
+ const button=event.target&&event.target.closest?event.target.closest('button'):null;
+ if(!button||button.disabled||button.id==='tapButton')return;
+ try{
+  if(tg?.HapticFeedback?.impactOccurred){tg.HapticFeedback.impactOccurred('light');return;}
+  if(navigator.vibrate)navigator.vibrate(14);
+ }catch(e){}
+},true);
 </script></body></html>
