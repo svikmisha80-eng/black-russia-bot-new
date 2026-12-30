@@ -57,7 +57,22 @@ body:before{opacity:.08;background-image:linear-gradient(#e9bd5710 1px,transpare
 .casino-panel{background:linear-gradient(145deg,#202832,#111820);border-color:#ffffff18}
 .casino-room{background:#10161d}
 @media(max-width:360px){.nav{gap:3px;padding-left:5px;padding-right:5px}.nav button{font-size:9px}.stats{gap:5px}.stat{padding:9px 6px}.stat b{font-size:13px}}
-</style></head><body><div class="wrap">
+
+/* Subtle casino coins and chips scattered through the game */
+body{position:relative}
+.wrap{position:relative;z-index:1}
+.casino-decor{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.float-coin,.float-chip{position:absolute;display:grid;place-items:center;font-style:normal;font-weight:1000;user-select:none;filter:drop-shadow(0 5px 8px #0008);opacity:.2;animation:casinoDrift 7s ease-in-out infinite}
+.float-coin{width:29px;height:29px;border-radius:50%;font-size:15px;color:#684512;background:radial-gradient(circle at 32% 28%,#fff0a8 0 7%,#f2ce67 22%,#bd842b 68%,#704717 100%);border:2px solid #f6d985;box-shadow:inset 0 0 0 2px #8d5c20,inset 0 0 0 4px #f6d98555,0 0 15px #e6b94a20}
+.float-chip{width:35px;height:35px;border-radius:50%;font-size:14px;color:#f6d98d;background:repeating-conic-gradient(#9b2929 0 12deg,#f4d58c 12deg 20deg,#202832 20deg 32deg);border:3px dashed #f0d18a;box-shadow:inset 0 0 0 5px #171d25,inset 0 0 0 7px #d5ad5c88,0 0 13px #d9a74622}
+.coin-a{left:3%;top:19%;animation-delay:-1s}.chip-a{right:4%;top:28%;animation-delay:-3s}
+.coin-b{right:5%;top:52%;animation-delay:-4s}.chip-b{left:4%;top:65%;animation-delay:-2s}
+.coin-c{left:7%;top:83%;animation-delay:-5s}.chip-c{right:6%;top:78%;animation-delay:-1.5s}
+.coin-d{right:8%;top:9%;width:21px;height:21px;font-size:11px;animation-delay:-2.5s}.chip-d{left:8%;top:43%;width:25px;height:25px;font-size:10px;animation-delay:-4.5s}
+@keyframes casinoDrift{0%,100%{transform:translate3d(0,0,0) rotate(-8deg)}50%{transform:translate3d(0,-9px,0) rotate(9deg)}}
+@media(max-width:390px){.float-coin,.float-chip{opacity:.15}.coin-a{left:1%}.chip-a{right:1%}.coin-b{right:1%}.chip-b{left:1%}}
+@media(prefers-reduced-motion:reduce){.float-coin,.float-chip{animation:none}}
+</style></head><body><div class="casino-decor" aria-hidden="true"><i class="float-coin coin-a">₽</i><i class="float-chip chip-a">★</i><i class="float-coin coin-b">₽</i><i class="float-chip chip-b">7</i><i class="float-coin coin-c">₽</i><i class="float-chip chip-c">★</i><i class="float-coin coin-d">₽</i><i class="float-chip chip-d">7</i></div><div class="wrap">
 <div class="nav" aria-label="Навигация по игре"><button class="active" onclick="tab('home',this)">⌂ Главная</button><button onclick="tab('work',this)">▣ Работа</button><button onclick="tab('shop',this)">♢ Магазин</button><button onclick="tab('casino',this)">🎲 Казино</button><button onclick="tab('profile',this)">♙ Профиль</button></div>
 <div class="top"><div class="brand"><div class="brandmark">♛</div><div class="logo">EMPIRE<span>SWAROVSKI</span></div></div><div class="pill">👤 <span id="nick">Игрок</span></div></div>
 <div class="hero"><div class="eyebrow">◈ Личный капитал</div><div class="money"><em>₽</em> <span id="cash">1 500</span></div><div class="subline">Создай империю. Стань легендой.</div><div class="levelrow"><span>УРОВЕНЬ ПРОФИЛЯ</span><b>LVL <span id="level">1</span></b></div><div class="progress"><span id="xpbar"></span></div><div class="stats"><div class="stat"><span class="ico">💎</span><small>Пассивный доход</small><b id="income">0 ₽</b></div><div class="stat"><span class="ico">⚡</span><small>Энергия</small><b id="energy">100/100</b><div class="energy-track"><span id="energyFill"></span></div></div><div class="stat"><span class="ico">🏆</span><small>Статус</small><b id="status">Новичок</b></div></div></div>
