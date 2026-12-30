@@ -434,6 +434,19 @@ async function placeRouletteBet(){
 
 // Универсальная лёгкая вибрация при нажатии любой кнопки.
 document.addEventListener('click',function(event){
+ const leaderboardButton=event.target&&event.target.closest?event.target.closest('.leaderboard-mini'):null;
+ if(leaderboardButton){
+  event.preventDefault();
+  document.getElementById('homePage').style.display='none';
+  document.getElementById('leaderboardPage').style.display='block';
+  document.querySelector('.top').style.display='none';
+  document.querySelector('.hero').style.display='none';
+  const tapCard=document.querySelector('.tap-card');if(tapCard)tapCard.style.display='none';
+  document.querySelectorAll('.section,.tiles').forEach(el=>{if(!el.closest('#leaderboardPage'))el.style.display='none'});
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+  window.scrollTo({top:0,behavior:'smooth'});
+  loadLeaderboard();
+ }
  const button=event.target&&event.target.closest?event.target.closest('button'):null;
  if(!button||button.disabled||button.id==='tapButton')return;
  try{
