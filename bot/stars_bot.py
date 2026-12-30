@@ -5,6 +5,7 @@ import sqlite3
 import random
 import json
 import html
+import psycopg2
 from urllib.parse import quote
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -1276,6 +1277,47 @@ async def admin_create_promo(update: Update, context: ContextTypes.DEFAULT_TYPE)
     conn.close()
     await update.message.reply_text(f"✅ Промокод {code} создан. Награда: {reward} ⭐; лимит активаций: {max_uses or 'без ограничений'}.")
 
+async def admin_minapp_promo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
+        await update.effective_message.reply_text("⛔ Команда доступна только администратору.")
+        return
+    if len(context.args) < 2:
+        await update.effective_message.reply_text(
+            "Формат: /minipromo КОД TELEGRAM_ID_ВЛАДЕЛЬЦА [ЛИМИТ]\n"
+            "Пример: /minipromo BASHKORT 8212128173 0\n"
+            "Награда владельцу — 5000 ₽, активировавшему — 3000 ₽. Лимит 0 — без ограничений."
+        )
+        return
+    code=context.args[0].strip().upper()
+    owner_id=context.args[1].strip()
+    max_uses=int(context.args[2]) if len(context.args)>2 and context.args[2].isdigit() else 0
+    if not code or len(code)>64 or not code.replace("_","").replace("-","").isalnum() or not owner_id.isdigit() or len(owner_id)>20 or max_uses<0:
+        await update.effective_message.reply_text("⛔ Проверь код, Telegram ID и лимит.")
+        return
+    database_url=os.getenv("DATABASE_URL")
+    if not database_url:
+        await update.effective_message.reply_text("❌ На сервисе бота не настроен DATABASE_URL. Добавь переменную Railway из Mini App.")
+        return
+    try:
+        conn=psycopg2.connect(database_url,sslmode="require")
+        cur=conn.cursor()
+        cur.execute("INSERT INTO casino_users(telegram_id,username) VALUES(%s,%s) ON CONFLICT(telegram_id) DO NOTHING",(int(owner_id),"Владелец промокода"))
+        cur.execute("INSERT INTO miniapp_promo_codes(code,reward,max_uses,owner_id) VALUES(%s,3000,%s,%s)",(code,max_uses,int(owner_id)))
+        conn.commit();cur.close();conn.close()
+        await update.effective_message.reply_text(
+            f"✅ Персональный промокод {code} создан в Mini App!\n"
+            f"👤 Владелец ID: {owner_id}\n💰 Владельцу: 5000 ₽\n🎁 Активировавшему: 3000 ₽\n"
+            f"🔢 Лимит: {max_uses or 'без ограничений'}"
+        )
+    except Exception as e:
+        try: conn.rollback(); conn.close()
+        except Exception: pass
+        if getattr(e,"pgcode",None)=="23505":
+            await update.effective_message.reply_text("❌ Такой промокод уже существует в Mini App.")
+        else:
+            log.exception("Mini App promo creation failed")
+            await update.effective_message.reply_text("❌ Не удалось создать код в Mini App. Проверь DATABASE_URL и таблицы промокодов.")
+
 async def admin_disable_promo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
         await update.message.reply_text("⛔ Команда доступна только администратору.")
@@ -1295,6 +1337,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("user", admin_user_profile))
     app.add_handler(CommandHandler("promocreate", admin_create_promo))
+    app.add_handler(CommandHandler("minipromo", admin_minapp_promo))
     app.add_handler(CommandHandler("promodisable", admin_disable_promo))
     app.add_handler(CommandHandler("contest", admin_giveaway))
     app.add_handler(CommandHandler("draw", admin_draw))
