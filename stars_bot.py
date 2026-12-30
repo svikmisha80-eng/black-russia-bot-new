@@ -1087,6 +1087,43 @@ async def check_giveaway_participant_limit(app, lot_id):
         except Exception:
             log.exception("Could not finish giveaway %s after participant target", lot_id)
 
+async def publish_games(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if not user:
+        return
+    try:
+        admin = await context.bot.get_chat_member("@promo_blackru", user.id)
+        if admin.status not in ("administrator", "creator"):
+            await update.effective_message.reply_text("⛔ Команда доступна только администраторам канала @promo_blackru.")
+            return
+        await get_bot_membership(context, "@promo_blackru")
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("🎮 ИГРАТЬ", url="https://t.me/BlackfarmBR_bot?startapp")]
+        ])
+        announcement = (
+            "🎰 <b>НОВИНКА В EMPIRE SWAROVSKI!</b>\\n\\n"
+            "В игру добавлены казино-игры:\\n"
+            "🎲 <b>Кости</b> — играй с другими участниками и забирай банк!\\n"
+            "🎡 <b>Рулетка</b> — делай ставку и проверяй удачу!\\n"
+            "🚀 <b>Ракетка</b> — следи за ростом множителя и успей забрать выигрыш до падения!\\n\\n"
+            "💰 Испытай удачу, зарабатывай и развивай свою империю!\\n\\n"
+            "👇 <b>ЖМИ НА КНОПКУ И ЗАХОДИ В ИГРУ!</b>"
+        )
+        await context.bot.send_message(
+            chat_id="@promo_blackru",
+            text=announcement,
+            parse_mode="HTML",
+            reply_markup=keyboard,
+            disable_web_page_preview=True
+        )
+        await update.effective_message.reply_text("✅ Анонс казино опубликован в @promo_blackru.")
+    except Exception as exc:
+        log.exception("Could not publish casino announcement")
+        await update.effective_message.reply_text(
+            "❌ Не удалось опубликовать. Убедись, что бот — администратор @promo_blackru с правом публикации. "
+            f"Ошибка: {exc}"
+        )
+
 async def admin_draw(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args or not context.args[0].isdigit():
         await update.message.reply_text("Формат: /draw ID_конкурса")
@@ -1160,6 +1197,7 @@ def main():
     app.add_handler(CommandHandler("user", admin_user_profile))
     app.add_handler(CommandHandler("contest", admin_giveaway))
     app.add_handler(CommandHandler("draw", admin_draw))
+    app.add_handler(CommandHandler("publish_games", publish_games))
     app.add_handler(MessageHandler((filters.TEXT & ~filters.COMMAND) | filters.PHOTO | filters.VIDEO | filters.ANIMATION, contest_content_message))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.run_polling()
