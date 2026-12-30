@@ -295,7 +295,7 @@ body:after{content:"";position:fixed;inset:-30%;z-index:-1;pointer-events:none;b
 /* Keep decorative artwork fixed in place. */
 .casino-decor .float-coin,.casino-decor .float-chip,.brandmark{animation:none!important;translate:0 0!important;rotate:0deg!important;transform:none!important}
 
-.slots-reels .slot-reel{position:relative;overflow:hidden;will-change:transform,filter;transition:box-shadow .2s,background .2s}.slots-reels .slot-reel.rolling{animation:slotReelShake .09s linear infinite;filter:blur(1.6px) brightness(1.18);box-shadow:inset 0 0 22px #b8872b99,0 0 14px #f4cd7066}.slots-reels .slot-reel.stopped{filter:none;animation:slotLand .28s cubic-bezier(.2,.8,.2,1)}.slots-reels.jackpot{border-color:#ffe28a;box-shadow:inset 0 0 28px #dcae4355,0 0 24px #e6b94e88}.slots-reels.jackpot .slot-reel{background:linear-gradient(180deg,#fff5c9,#f2d477 50%,#fff0b0);box-shadow:inset 0 0 0 2px #b47c26,0 0 18px #f4d27688}@keyframes slotReelShake{0%{transform:translateY(-5px) rotate(-1deg)}50%{transform:translateY(5px) rotate(1deg)}100%{transform:translateY(-5px) rotate(-1deg)}}@keyframes slotLand{0%{transform:scale(1.16);filter:brightness(1.6)}100%{transform:scale(1);filter:brightness(1)}}@media(prefers-reduced-motion:reduce){.slots-reels .slot-reel.rolling{animation:none;filter:none}}
+.slots-reels .slot-reel{position:relative;overflow:hidden;will-change:transform,filter;transition:box-shadow .2s,background .2s}.slots-reels .slot-reel.rolling{animation:slotReelShake .18s linear infinite;filter:blur(1.6px) brightness(1.18);box-shadow:inset 0 0 22px #b8872b99,0 0 14px #f4cd7066}.slots-reels .slot-reel.stopped{filter:none;animation:slotLand .28s cubic-bezier(.2,.8,.2,1)}.slots-reels.jackpot{border-color:#ffe28a;box-shadow:inset 0 0 28px #dcae4355,0 0 24px #e6b94e88}.slots-reels.jackpot .slot-reel{background:linear-gradient(180deg,#fff5c9,#f2d477 50%,#fff0b0);box-shadow:inset 0 0 0 2px #b47c26,0 0 18px #f4d27688}@keyframes slotReelShake{0%{transform:translateY(-5px) rotate(-1deg)}50%{transform:translateY(5px) rotate(1deg)}100%{transform:translateY(-5px) rotate(-1deg)}}@keyframes slotLand{0%{transform:scale(1.16);filter:brightness(1.6)}100%{transform:scale(1);filter:brightness(1)}}@media(prefers-reduced-motion:reduce){.slots-reels .slot-reel.rolling{animation:none;filter:none}}
 /* Freeze all idle decorative movement; gameplay animations remain active. */
 body{animation:none!important;background-position:0 0!important}
 body:after{animation:none!important;background-position:0 0!important}
@@ -560,12 +560,12 @@ async function spinCasinoSlots(){
  cells.forEach((cell,i)=>{
   cell.classList.remove('stopped');
   cell.classList.add('rolling');
-  timers[i]=setInterval(()=>{cell.textContent=symbols[Math.floor(Math.random()*symbols.length)];},55+i*9);
+  timers[i]=setInterval(()=>{cell.textContent=symbols[Math.floor(Math.random()*symbols.length)];},115+i*18);
  });
  reels.classList.add('spinning');casinoHaptic('start');
  try{
   const d=await casinoApi('/api/casino/slots/spin','POST',{stake});
-  await delay(900);
+  await delay(1400);
   for(let i=0;i<cells.length;i++){
    clearInterval(timers[i]);
    cells[i].textContent=d.reels[i];
@@ -573,7 +573,7 @@ async function spinCasinoSlots(){
    cells[i].classList.add('stopped');
    cells[i].animate([{transform:'scale(1.16)',filter:'brightness(1.5)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
    casinoHaptic(i===2?'end':'start');
-   await delay(420);
+   await delay(750);
   }
   reels.classList.remove('spinning');
   if(d.won){reels.classList.add('jackpot');status.innerHTML='🏆 ДЖЕКПОТ! Выплата <b>'+Number(d.payout).toLocaleString('ru-RU')+' ₽</b> · x3';status.style.color='#a9d77c';toast('🎉 Три одинаковых! Выигрыш '+Number(d.payout).toLocaleString('ru-RU')+' ₽');casinoHaptic('end')}
