@@ -167,6 +167,19 @@ body{position:relative}
  .roulette-number{padding:4px 0;font-size:8px}
  .roulette-screen{padding-bottom:105px}
 }
+
+/* Smaller stake amount panel */
+.roulette-screen .roulette-panel:has(#rouletteStake){padding:7px 9px;margin-top:5px}
+.roulette-screen .roulette-panel:has(#rouletteStake) .roulette-panel-title{font-size:9px;margin-bottom:4px}
+.roulette-screen .roulette-stake-row{gap:6px;align-items:end}
+.roulette-screen .roulette-stake-row>div{min-width:0}
+.roulette-screen .roulette-stake-row .casino-label{display:block;font-size:7px;margin-bottom:3px;line-height:1.2}
+.roulette-screen .roulette-stake-row .casino-input{box-sizing:border-box;width:100%;height:38px;min-height:38px;padding:6px 9px!important;border-radius:9px;font-size:13px!important;line-height:1.2}
+.roulette-screen #rouletteBetLabel{display:flex;align-items:center;overflow:hidden;white-space:nowrap}
+.roulette-screen #rouletteTimer{padding:5px 7px!important;margin-top:5px;font-size:8px!important;line-height:1.2}
+.roulette-screen #rouletteSpinBtn{min-height:34px;padding:7px 9px;margin-top:5px;font-size:9px}
+.roulette-screen #rouletteMessage{padding:5px 7px;margin-top:4px;font-size:8px;line-height:1.25}
+.roulette-screen .roulette-odds{display:none}
 </style></head><body><div class="casino-decor" aria-hidden="true"><i class="float-coin coin-a">₽</i><i class="float-chip chip-a">★</i><i class="float-coin coin-b">₽</i><i class="float-chip chip-b">7</i><i class="float-coin coin-c">₽</i><i class="float-chip chip-c">★</i><i class="float-coin coin-d">₽</i><i class="float-chip chip-d">7</i></div><div class="wrap">
 <div class="nav" aria-label="Навигация по игре"><button class="active nav-home" onclick="tab('home',this)"><span class="nav-icon">⌂</span><span class="nav-label">Главная</span></button><button onclick="tab('work',this)"><span class="nav-icon">💼</span><span class="nav-label">Работа</span></button><button onclick="tab('shop',this)"><span class="nav-icon">🏪</span><span class="nav-label">Магазин</span></button><button onclick="tab('casino',this)"><span class="nav-icon">🎲</span><span class="nav-label">Казино</span></button><button onclick="tab('profile',this)"><span class="nav-icon">👤</span><span class="nav-label">Профиль</span></button></div>
 <div class="top"><div class="brand"><div class="brandmark">♛</div><div class="logo">EMPIRE<span>SWAROVSKI</span></div></div><div class="pill">👤 <span id="nick">Игрок</span></div></div>
