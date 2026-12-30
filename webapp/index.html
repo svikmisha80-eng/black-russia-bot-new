@@ -560,12 +560,12 @@ async function spinCasinoSlots(){
  cells.forEach((cell,i)=>{
   cell.classList.remove('stopped');
   cell.classList.add('rolling');
-  timers[i]=setInterval(()=>{cell.textContent=symbols[Math.floor(Math.random()*symbols.length)];},115+i*18);
+  timers[i]=setInterval(()=>{cell.textContent=symbols[Math.floor(Math.random()*symbols.length)];},170+i*25);
  });
  reels.classList.add('spinning');casinoHaptic('start');
  try{
   const d=await casinoApi('/api/casino/slots/spin','POST',{stake});
-  await delay(1400);
+  await delay(3800);
   for(let i=0;i<cells.length;i++){
    clearInterval(timers[i]);
    cells[i].textContent=d.reels[i];
@@ -573,7 +573,7 @@ async function spinCasinoSlots(){
    cells[i].classList.add('stopped');
    cells[i].animate([{transform:'scale(1.16)',filter:'brightness(1.5)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
    casinoHaptic(i===2?'end':'start');
-   await delay(750);
+   await delay(1100);
   }
   reels.classList.remove('spinning');
   if(d.won){reels.classList.add('jackpot');status.innerHTML='🏆 ДЖЕКПОТ! Выплата <b>'+Number(d.payout).toLocaleString('ru-RU')+' ₽</b> · x3';status.style.color='#a9d77c';toast('🎉 Три одинаковых! Выигрыш '+Number(d.payout).toLocaleString('ru-RU')+' ₽');casinoHaptic('end')}
