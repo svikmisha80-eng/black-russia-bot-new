@@ -208,7 +208,7 @@ function rouletteAnimateTo(n){
  const wheel=document.getElementById('rouletteWheel'),ball=document.getElementById('rouletteBallOrbit'),result=document.getElementById('rouletteResult');
  const idx=rouletteOrder.indexOf(n),slice=360/37,target=((360-(idx*slice))%360);
  rouletteWheelRotation+=1800+target;wheel.style.transform='rotate('+rouletteWheelRotation+'deg)';
- ball.style.transition='none';ball.style.transform='rotate(0deg)';void ball.offsetWidth;ball.style.transition='transform 5.8s cubic-bezier(.12,.7,.08,1)';ball.style.transform='rotate(-'+(360*9+target*.65)+'deg)';
+ ball.style.transition='none';ball.style.transform='rotate(0deg)';void ball.offsetWidth;ball.style.transition='transform 5.8s cubic-bezier(.12,.7,.08,1)';ball.style.transform='rotate(-'+(360*9)+'deg)';
  result.textContent='';result.className='roulette-result';
 }
 async function spinRoulette(){
