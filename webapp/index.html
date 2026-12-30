@@ -294,6 +294,11 @@ body:after{content:"";position:fixed;inset:-30%;z-index:-1;pointer-events:none;b
 
 /* Keep decorative artwork fixed in place. */
 .casino-decor .float-coin,.casino-decor .float-chip,.brandmark{animation:none!important;translate:0 0!important;rotate:0deg!important;transform:none!important}
+
+/* Freeze all idle decorative movement; gameplay animations remain active. */
+body{animation:none!important;background-position:0 0!important}
+body:after{animation:none!important;background-position:0 0!important}
+.casino-decor .float-coin,.casino-decor .float-chip,.float-coin,.float-chip,.brandmark,.hero:before{animation:none!important;translate:0 0!important;rotate:0deg!important;transform:none!important;will-change:auto!important}
 </style><style>
 /* EMPIRE SWAROVSKI — premium visual pass */
 :root{--gold:#f2c65d;--gold-bright:#ffe6a0;--panel-glass:rgba(28,36,45,.78)}
