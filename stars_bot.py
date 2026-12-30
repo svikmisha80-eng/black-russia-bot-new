@@ -113,6 +113,7 @@ def back_menu():
 
 def menu(user_id=None):
     buttons = [
+        [InlineKeyboardButton("🔴 🎮 EMPIRE SWAROVSKI", web_app=WebAppInfo(url=MINI_APP_URL))] if MINI_APP_URL else [],
         [InlineKeyboardButton("👤 Профиль", callback_data="profile"),
          InlineKeyboardButton("🔗 Пригласить", callback_data="ref")],
         [InlineKeyboardButton("🏆 Рейтинг", callback_data="rating"),
@@ -123,8 +124,6 @@ def menu(user_id=None):
         [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways"),
          InlineKeyboardButton("🎮 Мини-игры", callback_data="mini_games")]
     ]
-    if MINI_APP_URL:
-        buttons.append([InlineKeyboardButton("🎮 Empire Swarovski", web_app=WebAppInfo(url=MINI_APP_URL))])
     buttons.append([InlineKeyboardButton("➕ Создать конкурс", callback_data="create_contest")])
     return InlineKeyboardMarkup(buttons)
 
