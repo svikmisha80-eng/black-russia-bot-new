@@ -1252,8 +1252,12 @@ async def post_init(app):
     me = await app.bot.get_me()
     log.info("Black Russia Stars started as @%s", me.username)
     try:
-        await app.bot.set_chat_menu_button(menu_button=MenuButtonWebApp())
-        log.info("Telegram chat menu button reset to default")
+        if MINI_APP_URL:
+            await app.bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="🎮 ИГРАТЬ", web_app=WebAppInfo(url=MINI_APP_URL)))
+            log.info("Telegram chat menu button set to Empire Swarovski Mini App")
+        else:
+            await app.bot.set_chat_menu_button(menu_button=MenuButtonWebApp())
+            log.info("Telegram chat menu button reset to default")
     except Exception:
         log.exception("Could not reset Telegram chat menu button")
     # Telegram keeps old reply keyboards in users' chats until the bot sends
