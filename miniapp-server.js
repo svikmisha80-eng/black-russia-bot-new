@@ -7,7 +7,7 @@ async function initDb(){
  "CREATE TABLE IF NOT EXISTS casino_rooms(id BIGSERIAL PRIMARY KEY,code TEXT UNIQUE NOT NULL,host_id BIGINT NOT NULL REFERENCES casino_users(telegram_id),stake BIGINT NOT NULL CHECK(stake>=1500),status TEXT NOT NULL DEFAULT 'waiting',result JSONB,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),finished_at TIMESTAMPTZ);"+
  "CREATE TABLE IF NOT EXISTS casino_players(room_id BIGINT NOT NULL REFERENCES casino_rooms(id) ON DELETE CASCADE,telegram_id BIGINT NOT NULL REFERENCES casino_users(telegram_id),username TEXT NOT NULL,joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),rolls JSONB NOT NULL DEFAULT '[]'::jsonb,PRIMARY KEY(room_id,telegram_id));"+
  "CREATE TABLE IF NOT EXISTS casino_transactions(id BIGSERIAL PRIMARY KEY,telegram_id BIGINT NOT NULL REFERENCES casino_users(telegram_id),room_id BIGINT REFERENCES casino_rooms(id),amount BIGINT NOT NULL,kind TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());"+
- "ALTER TABLE casino_rooms ADD COLUMN IF NOT EXISTS countdown_started_at TIMESTAMPTZ;"+"CREATE INDEX IF NOT EXISTS casino_rooms_status_created ON casino_rooms(status,created_at DESC)");
+ "ALTER TABLE casino_rooms ADD COLUMN IF NOT EXISTS countdown_started_at TIMESTAMPTZ;"+"CREATE TABLE IF NOT EXISTS empire_leaderboard(telegram_id BIGINT PRIMARY KEY,username TEXT NOT NULL DEFAULT 'Игрок',capital BIGINT NOT NULL DEFAULT 0,level INTEGER NOT NULL DEFAULT 1,assets INTEGER NOT NULL DEFAULT 0,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());"+"CREATE INDEX IF NOT EXISTS empire_leaderboard_capital ON empire_leaderboard(capital DESC,updated_at ASC);"+"CREATE INDEX IF NOT EXISTS casino_rooms_status_created ON casino_rooms(status,created_at DESC)");
 }
 function verifyInitData(data){
  if(!process.env.BOT_TOKEN||!data)throw Error('Открой игру через Telegram-бота.');
@@ -39,6 +39,8 @@ function newCode(){return crypto.randomBytes(4).toString('hex').toUpperCase().sl
 async function api(req,res,url){
  try{
  const u=await auth(req),m=req.method||'GET',p=url.pathname.split('/').filter(Boolean);
+ if(url.pathname==='/api/leaderboard/sync'&&m==='POST'){const body=await readBody(req),capital=Math.floor(Number(body.capital)),level=Math.max(1,Math.min(10000,Math.floor(Number(body.level)||1))),assets=Math.max(0,Math.min(10000,Math.floor(Number(body.assets)||0)));if(!Number.isSafeInteger(capital)||capital<0||capital>9000000000000000)return send(res,400,{error:'Некорректное значение капитала.'});await pool.query('INSERT INTO empire_leaderboard(telegram_id,username,capital,level,assets) VALUES($1,$2,$3,$4,$5) ON CONFLICT(telegram_id) DO UPDATE SET username=EXCLUDED.username,capital=GREATEST(empire_leaderboard.capital,EXCLUDED.capital),level=EXCLUDED.level,assets=EXCLUDED.assets,updated_at=NOW()',[u.id,u.name,capital,level,assets]);return send(res,200,{ok:true});}
+ if(url.pathname==='/api/leaderboard'&&m==='GET'){const q=await pool.query('SELECT telegram_id::text AS id,username AS name,capital,level,assets FROM empire_leaderboard ORDER BY capital DESC,updated_at ASC LIMIT 100');return send(res,200,{players:q.rows.map(x=>({id:x.id,name:x.name,capital:Number(x.capital),level:x.level,assets:x.assets,me:x.id===u.id}))});}
  if(url.pathname==='/api/casino/me'&&m==='GET'){const q=await pool.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{user:u,balance:Number(q.rows[0].balance)});}
  if(url.pathname==='/api/casino/transfer'&&m==='POST'){
   const body=await readBody(req),amount=Math.floor(Number(body.amount)),direction=String(body.direction||'');
