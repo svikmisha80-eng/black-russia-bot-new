@@ -13,7 +13,7 @@ const server = http.createServer((req, res) => {
     return res.end('Empire Swarovski Mini App OK');
   }
 
-  const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\\/+/, '');
+  const relative = pathname === '/' ? 'index.html' : pathname.slice(1);
   const file = path.resolve(root, relative);
 
   if (!file.startsWith(root + path.sep) && file !== path.join(root, 'index.html')) {
