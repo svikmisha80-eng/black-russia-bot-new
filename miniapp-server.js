@@ -31,6 +31,25 @@ async function api(req,res,url){
  try{
  const u=await auth(req),m=req.method||'GET',p=url.pathname.split('/').filter(Boolean);
  if(url.pathname==='/api/casino/me'&&m==='GET'){const q=await pool.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{user:u,balance:Number(q.rows[0].balance)});}
+ if(url.pathname==='/api/casino/transfer'&&m==='POST'){
+  const body=await readBody(req),amount=Math.floor(Number(body.amount)),direction=String(body.direction||'');
+  if(!Number.isSafeInteger(amount)||amount<100||amount>100000000)return send(res,400,{error:'Сумма перевода должна быть от 100 до 100 000 000 ₽.'});
+  if(direction!=='toCasino'&&direction!=='toMain')return send(res,400,{error:'Выбери направление перевода.'});
+  const fee=Math.ceil(amount*0.03),received=amount-fee;
+  if(received<1)return send(res,400,{error:'Сумма слишком мала.'});
+  const c=await pool.connect();try{await c.query('BEGIN');const b=await c.query('SELECT balance FROM casino_users WHERE telegram_id=$1 FOR UPDATE',[u.id]);const current=Number(b.rows[0].balance);
+   if(direction==='toCasino'){
+    await c.query('UPDATE casino_users SET balance=balance+$1 WHERE telegram_id=$2',[received,u.id]);
+    await c.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,$2,'transfer_in')",[u.id,received]);
+   }else{
+    if(current<amount)throw Error('Недостаточно средств в казино-кошельке.');
+    await c.query('UPDATE casino_users SET balance=balance-$1 WHERE telegram_id=$2',[amount,u.id]);
+    await c.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,$2,'transfer_out')",[u.id,-amount]);
+   }
+   await c.query('COMMIT');const updated=direction==='toCasino'?current+received:current-amount;
+   return send(res,200,{balance:updated,amount,fee,received,direction});
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
  if(url.pathname==='/api/casino/rooms'&&m==='GET'){const q=await pool.query("SELECT code FROM casino_rooms WHERE status='waiting' ORDER BY created_at DESC LIMIT 20"),rooms=[];for(const x of q.rows){const r=await getRoom(pool,x.code);if(r)rooms.push(r);}const b=await pool.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{rooms,balance:Number(b.rows[0].balance)});}
  if(p[0]==='api'&&p[1]==='casino'&&p[2]==='rooms'&&p[3]&&p.length===4&&m==='GET'){const r=await getRoom(pool,p[3]);if(!r)return send(res,404,{error:'Комната не найдена.'});const b=await pool.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{room:r,balance:Number(b.rows[0].balance)});}
  if(url.pathname==='/api/casino/rooms'&&m==='POST'){
