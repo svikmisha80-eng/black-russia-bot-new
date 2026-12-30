@@ -66,7 +66,7 @@ async function api(req,res,url){
  if(url.pathname==='/api/promo/create'&&m==='POST'){
   if(!process.env.ADMIN_ID||String(u.id)!==String(process.env.ADMIN_ID))return send(res,403,{error:'Команда доступна только администратору.'});
   const body=await readBody(req),code=String(body.code||'').trim().toUpperCase(),ownerId=String(body.ownerId||'').trim(),maxUses=Math.floor(Number(body.maxUses)||0);
-  if(!/^[A-Z0-9_-]{1,64}$/.test(code)||!/^\\d{1,5,20}$/.test(ownerId)||!Number.isInteger(maxUses)||maxUses<0||maxUses>10000000)return send(res,400,{error:'Укажи корректный код, Telegram ID владельца и лимит активаций.'});
+  if(!/^[A-Z0-9_-]{1,64}$/.test(code)||!/^\\d{1,20}$/.test(ownerId)||!Number.isInteger(maxUses)||maxUses<0||maxUses>10000000)return send(res,400,{error:'Укажи корректный код, Telegram ID владельца и лимит активаций.'});
   try{await pool.query('INSERT INTO casino_users(telegram_id,username) VALUES($1,$2) ON CONFLICT(telegram_id) DO NOTHING',[ownerId,'Владелец промокода']);await pool.query('INSERT INTO miniapp_promo_codes(code,reward,max_uses,owner_id) VALUES($1,3000,$2,$3)',[code,maxUses,ownerId]);return send(res,201,{ok:true,code,reward:3000,ownerReward:5000,ownerId,maxUses});}catch(e){if(e.code==='23505')return send(res,409,{error:'Такой промокод уже существует.'});throw e;}
  }
  if(url.pathname==='/api/profile/server'&&m==='GET'){const q=await pool.query('SELECT selected_server FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{serverId:q.rows[0]?.selected_server||null});}
