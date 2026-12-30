@@ -59,6 +59,17 @@ async function api(req,res,url){
    return send(res,200,{balance:updated,amount,fee,received,direction});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
+ if(url.pathname==='/api/casino/roulette/spin'&&m==='POST'){
+  const body=await readBody(req),stake=Math.floor(Number(body.stake)),bet=String(body.bet||''),number=Math.floor(Number(body.number));
+  const valid=['red','black','even','odd','low','high','dozen1','dozen2','dozen3','number'];
+  if(!Number.isSafeInteger(stake)||stake<100||stake>100000000)return send(res,400,{error:'Ставка должна быть от 100 до 100 000 000 ₽.'});
+  if(!valid.includes(bet))return send(res,400,{error:'Выбери тип ставки.'});
+  if(bet==='number'&&(!Number.isInteger(number)||number<0||number>36))return send(res,400,{error:'Выбери число от 0 до 36.'});
+  const c=await pool.connect();try{await c.query('BEGIN');const q=await c.query('SELECT balance FROM casino_users WHERE telegram_id=$1 FOR UPDATE',[u.id]);const balance=Number(q.rows[0].balance);if(balance<stake)throw Error('Недостаточно средств в казино-кошельке.');const n=crypto.randomInt(0,37),red=[1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36].includes(n);let won=false,multiplier=0;
+  if(bet==='red')won=red;if(bet==='black')won=n!==0&&!red;if(bet==='even')won=n!==0&&n%2===0;if(bet==='odd')won=n%2===1;if(bet==='low')won=n>=1&&n<=18;if(bet==='high')won=n>=19&&n<=36;if(bet==='dozen1')won=n>=1&&n<=12;if(bet==='dozen2')won=n>=13&&n<=24;if(bet==='dozen3')won=n>=25&&n<=36;if(bet==='number')won=n===number;
+  multiplier=bet.startsWith('dozen')?3:bet==='number'?36:2;const payout=won?stake*multiplier:0;await c.query('UPDATE casino_users SET balance=balance-$1+$2 WHERE telegram_id=$3',[stake,payout,u.id]);await c.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,$2,'roulette_bet')",[u.id,-stake]);if(payout)await c.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,$2,'roulette_win')",[u.id,payout]);await c.query('COMMIT');return send(res,200,{number:n,color:n===0?'green':red?'red':'black',won,payout,balance:balance-stake+payout,bet,stake});
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
  if(url.pathname==='/api/casino/rooms'&&m==='GET'){const q=await pool.query("SELECT code FROM casino_rooms WHERE status='waiting' ORDER BY created_at DESC LIMIT 20"),rooms=[];for(const x of q.rows){const r=await getRoom(pool,x.code);if(r)rooms.push(r);}const b=await pool.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{rooms,balance:Number(b.rows[0].balance)});}
  if(p[0]==='api'&&p[1]==='casino'&&p[2]==='rooms'&&p[3]&&p.length===4&&m==='GET'){await resolveDueCountdown(p[3]);const r=await getRoom(pool,p[3]);if(!r)return send(res,404,{error:'Комната не найдена.'});const b=await pool.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{room:r,balance:Number(b.rows[0].balance)});}
  if(url.pathname==='/api/casino/rooms'&&m==='POST'){
