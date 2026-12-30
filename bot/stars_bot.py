@@ -187,7 +187,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Играй в Empire Swarovski кнопкой 🔴 EMPIRE SWAROVSKI в меню выше.", reply_markup=ReplyKeyboardRemove())
     else:
         await update.message.reply_text(caption, reply_markup=menu())
-        await update.message.reply_text("🎮 Играй в Empire Swarovski прямо отсюда!", reply_markup=game_reply_keyboard())
+        await update.message.reply_text("Играй в Empire Swarovski кнопкой 🔴 EMPIRE SWAROVSKI в меню выше.", reply_markup=ReplyKeyboardRemove())
 
 
 async def save_welcome_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
