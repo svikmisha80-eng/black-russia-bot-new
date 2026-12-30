@@ -406,19 +406,6 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         placement = context.user_data.get("contest_button_placement", "classic")
         await finalize_contest(update, context, pending, placement)
         return
-    if q.data == "mini_games":
-        keyboard = InlineKeyboardMarkup([
-            [InlineKeyboardButton("🎮 Игры от GAMEE", url="https://t.me/gamee")],
-            [InlineKeyboardButton("🎲 Игры Telegram", url="https://t.me/gamebot")],
-            [InlineKeyboardButton("🧠 Викторины", url="https://t.me/QuizBot")],
-            [InlineKeyboardButton("🐺 Мафия с друзьями", url="https://t.me/werewolfbot")],
-            [InlineKeyboardButton("⬅️ Вернуться в меню", callback_data="back_menu")]
-        ])
-        await q.message.reply_text(
-            "🎮 <b>Мини-игры Telegram</b>\n\nВыбери игру и открой её в Telegram. В некоторых играх можно играть с друзьями или в групповых чатах.",
-            parse_mode="HTML", reply_markup=keyboard
-        )
-        return
     if q.data == "giveaways":
         conn = db()
         lots = conn.execute("SELECT id, title, prize FROM giveaways WHERE active=1 ORDER BY id DESC").fetchall()
