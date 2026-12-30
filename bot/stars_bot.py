@@ -113,7 +113,6 @@ def back_menu():
 
 def menu(user_id=None):
     buttons = [
-        [InlineKeyboardButton("🔴 🎮 EMPIRE SWAROVSKI", web_app=WebAppInfo(url=MINI_APP_URL))] if MINI_APP_URL else [],
         [InlineKeyboardButton("👤 Профиль", callback_data="profile"),
          InlineKeyboardButton("🔗 Пригласить", callback_data="ref")],
         [InlineKeyboardButton("🏆 Рейтинг", callback_data="rating"),
