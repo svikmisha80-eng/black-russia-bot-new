@@ -359,7 +359,7 @@ body:after{animation:none!important;background-position:0 0!important;transform:
 .server-picker-note{font-size:12px;color:#aeb8c2;margin:9px 2px 12px}
 .server-picker-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .server-picker-actions button{min-width:0}
-</style></head><body><div class="casino-decor" aria-hidden="true"><i class="float-coin coin-a">₽</i><i class="float-chip chip-a">★</i><i class="float-coin coin-b">₽</i><i class="float-chip chip-b">7</i><i class="float-coin coin-c">₽</i><i class="float-chip chip-c">★</i><i class="float-coin coin-d">₽</i><i class="float-chip chip-d">7</i></div><div class="wrap">
+</style></head><body><div id="subscriptionGate" style="display:none;position:fixed;inset:0;z-index:9999;background:radial-gradient(ellipse at top,#352b18,#080b10 65%);padding:24px;align-items:center;justify-content:center;text-align:center"><div style="width:min(420px,100%);margin:auto;padding:26px 20px;border:1px solid #e7b64c66;border-radius:22px;background:linear-gradient(145deg,#202832,#111820);box-shadow:0 20px 60px #000b"><div style="font-size:42px">🔒</div><div style="font-size:23px;font-weight:950;color:#efc35e;margin:12px 0">ДОСТУП ЗАКРЫТ</div><p style="color:#c3c9d1;font-size:13px;line-height:1.6">Чтобы играть в Empire Swarovski, подпишись на обязательный канал <b style="color:#fff">@promo_blackru</b>, затем нажми «Проверить подписку».</p><a href="https://t.me/promo_blackru" target="_blank" style="display:block;text-decoration:none;padding:14px;border-radius:11px;background:linear-gradient(105deg,#bd8429,#f2c65c);color:#171717;font-weight:900;margin:18px 0 10px">📢 ПОДПИСАТЬСЯ НА КАНАЛ</a><button id="checkSubscriptionBtn" style="width:100%;padding:13px;border-radius:11px;background:#171e26;border:1px solid #e7b64c66;color:#efc35e;font-weight:900">✅ ПРОВЕРИТЬ ПОДПИСКУ</button><div id="subscriptionMessage" style="font-size:11px;color:#aab2bd;margin-top:12px"></div></div></div><div class="casino-decor" aria-hidden="true"><i class="float-coin coin-a">₽</i><i class="float-chip chip-a">★</i><i class="float-coin coin-b">₽</i><i class="float-chip chip-b">7</i><i class="float-coin coin-c">₽</i><i class="float-chip chip-c">★</i><i class="float-coin coin-d">₽</i><i class="float-chip chip-d">7</i></div><div class="wrap">
 <div class="nav" aria-label="Навигация по игре"><button class="active nav-home" onclick="tab('home',this)"><span class="nav-icon">⌂</span><span class="nav-label">Главная</span></button><button onclick="tab('work',this)"><span class="nav-icon">💼</span><span class="nav-label">Работа</span></button><button onclick="tab('shop',this)"><span class="nav-icon">🏪</span><span class="nav-label">Магазин</span></button><button onclick="tab('casino',this)"><span class="nav-icon">🎲</span><span class="nav-label">Казино</span></button><button onclick="tab('profile',this)"><span class="nav-icon">👤</span><span class="nav-label">Профиль</span></button><button onclick="tab('chat',this)"><span class="nav-icon">💬</span><span class="nav-label">Общий чат</span></button></div>
 <div class="top"><div class="brand"><div class="brandmark">♛</div><div class="logo">EMPIRE<span>SWAROVSKI</span></div></div><div class="pill">👤 <span id="nick">Игрок</span></div></div>
 <div class="hero"><div class="hero-capital-head"><div class="eyebrow">◈ Личный капитал</div><div class="hero-capital-actions"><button class="daily-mini" onclick="tab('tasks',this)" aria-label="Ежедневные задания">📋 ЗАДАНИЯ</button><button class="leaderboard-mini" onclick="tab('leaderboard',this)" aria-label="Рейтинг игроков">🏆 ТОП 100</button></div></div><div class="money"><em>₽</em> <span id="cash">1 500</span></div><div class="subline">Создай империю. Стань легендой.</div><div class="levelrow"><span>УРОВЕНЬ ПРОФИЛЯ</span><b>LVL <span id="level">1</span></b></div><div class="progress"><span id="xpbar"></span></div><div class="stats"><div class="stat"><span class="ico">💎</span><small>Пассивный доход</small><b id="income">0 ₽</b></div><div class="stat"><span class="ico">⚡</span><small>Энергия</small><b id="energy">100/100</b><div class="energy-track"><span id="energyFill"></span></div></div><div class="stat"><span class="ico">🏆</span><small>Статус</small><b id="status">Новичок</b></div></div></div>
@@ -666,4 +666,22 @@ document.addEventListener('click',function(event){
 </script><script>
 /* Subtle ambient snow only; decorative artwork remains stationary. */
 (()=>{const addSnow=()=>{if(!document.getElementById('empireSoftSnow')){const layer=document.createElement('div');layer.id='empireSoftSnow';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addSnow,{once:true});else addSnow()})();
+</script><script>
+(async function mandatorySubscriptionGate(){
+ const gate=document.getElementById('subscriptionGate'),check=document.getElementById('checkSubscriptionBtn'),msg=document.getElementById('subscriptionMessage');
+ if(!gate||!check)return;
+ gate.style.display='flex';
+ async function verify(){
+  check.disabled=true;check.textContent='⏳ ПРОВЕРЯЕМ…';msg.textContent='';
+  try{
+   const r=await fetch('/api/subscription/check',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});
+   const d=await r.json();
+   if(!r.ok)throw Error(d.error||'Не удалось проверить подписку.');
+   if(d.subscribed){gate.remove();document.body.style.overflow='';}
+   else msg.textContent='Подписка не найдена. Подпишись на канал и проверь ещё раз.';
+  }catch(e){msg.textContent=e.message||'Ошибка проверки. Открой Mini App через Telegram.'}
+  finally{check.disabled=false;check.textContent='✅ ПРОВЕРИТЬ ПОДПИСКУ'}
+ }
+ check.addEventListener('click',verify);document.body.style.overflow='hidden';verify();
+})();
 </script></body></html>
