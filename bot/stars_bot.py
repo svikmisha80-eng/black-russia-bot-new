@@ -9,7 +9,7 @@ import psycopg2
 from urllib.parse import quote
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo, MenuButtonWebApp
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo, MenuButtonWebApp, ReplyKeyboardRemove
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
 TOKEN = os.getenv("BOT_TOKEN")
@@ -174,7 +174,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_photo(photo=banner[0], caption=caption, reply_markup=keyboard)
         else:
             await update.message.reply_text(caption, reply_markup=keyboard)
-        await update.message.reply_text("🎮 Кнопка запуска игры всегда под строкой ввода:", reply_markup=game_reply_keyboard())
+        await update.message.reply_text("Открой игру кнопкой 🔴 EMPIRE SWAROVSKI в меню выше.", reply_markup=ReplyKeyboardRemove())
         return
     # Credit referral also when the invitee was already subscribed before opening the bot.
     credit_referral(user.id)
@@ -184,7 +184,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     caption = "⭐ Black Russia Stars\nЗарабатывай награды, приглашая друзей!"
     if banner:
         await update.message.reply_photo(photo=banner[0], caption=caption, reply_markup=menu(user.id))
-        await update.message.reply_text("🎮 Играй в Empire Swarovski прямо отсюда!", reply_markup=game_reply_keyboard())
+        await update.message.reply_text("Играй в Empire Swarovski кнопкой 🔴 EMPIRE SWAROVSKI в меню выше.", reply_markup=ReplyKeyboardRemove())
     else:
         await update.message.reply_text(caption, reply_markup=menu())
         await update.message.reply_text("🎮 Играй в Empire Swarovski прямо отсюда!", reply_markup=game_reply_keyboard())
