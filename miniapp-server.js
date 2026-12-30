@@ -38,7 +38,8 @@ async function resolveDueCountdown(code){
 function newCode(){return crypto.randomBytes(4).toString('hex').toUpperCase().slice(0,6);}
 async function api(req,res,url){
  try{
- const u=await auth(req),m=req.method||'GET',p=url.pathname.split('/').filter(Boolean);\n if(url.pathname==='/api/subscription/check'&&m==='GET'){
+ const u=await auth(req),m=req.method||'GET',p=url.pathname.split('/').filter(Boolean);
+ if(url.pathname==='/api/subscription/check'&&m==='GET'){
   if(!process.env.BOT_TOKEN)return send(res,500,{error:'Не настроен токен Telegram-бота.'});
   const r=await fetch('https://api.telegram.org/bot'+process.env.BOT_TOKEN+'/getChatMember?chat_id=@promo_blackru&user_id='+encodeURIComponent(u.id));
   const d=await r.json();
