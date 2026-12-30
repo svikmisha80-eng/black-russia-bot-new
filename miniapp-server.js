@@ -38,7 +38,15 @@ async function resolveDueCountdown(code){
 function newCode(){return crypto.randomBytes(4).toString('hex').toUpperCase().slice(0,6);}
 async function api(req,res,url){
  try{
- const u=await auth(req),m=req.method||'GET',p=url.pathname.split('/').filter(Boolean);
+ const u=await auth(req),m=req.method||'GET',p=url.pathname.split('/').filter(Boolean);\n if(url.pathname==='/api/subscription/check'&&m==='GET'){
+  if(!process.env.BOT_TOKEN)return send(res,500,{error:'Не настроен токен Telegram-бота.'});
+  const r=await fetch('https://api.telegram.org/bot'+process.env.BOT_TOKEN+'/getChatMember?chat_id=@promo_blackru&user_id='+encodeURIComponent(u.id));
+  const d=await r.json();
+  if(!d.ok)return send(res,500,{error:'Не удалось проверить канал. Добавь бота администратором @promo_blackru.'});
+  const status=d.result?.status,subscribed=['creator','administrator','member'].includes(status)||(status==='restricted'&&d.result?.is_member===true);
+  return send(res,200,{subscribed});
+ }
+
  if(url.pathname==='/api/profile'&&m==='GET'){const q=await pool.query('SELECT balance,selected_server FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{user:{id:u.id,first_name:u.first_name,last_name:u.last_name,username:u.username,photo_url:u.photo_url},balance:Number(q.rows[0]?.balance||0),serverId:q.rows[0]?.selected_server||null});}
  if(url.pathname==='/api/promo/redeem'&&m==='POST'){
   const body=await readBody(req),code=String(body.code||'').trim().toUpperCase();
