@@ -1074,6 +1074,45 @@ async def check_giveaway_participant_limit(app, lot_id):
         except Exception:
             log.exception("Could not finish giveaway %s after participant target", lot_id)
 
+async def publish_update(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if not user or not ADMIN_ID or user.id != ADMIN_ID:
+        await update.effective_message.reply_text("⛔ Команда /post доступна только владельцу бота.")
+        return
+    try:
+        await get_bot_membership(context, "@promo_blackru")
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("🎮 ИГРАТЬ В BLACK RUSSIA", url="https://t.me/BlackfarmBR_bot?startapp")]
+        ])
+        announcement = (
+            "👑 <b>BLACK RUSSIA | БОЛЬШОЕ ОБНОВЛЕНИЕ</b> 👑\\n\\n"
+            "🚀 Мы провели масштабные доработки нашей мини-игры!\\n\\n"
+            "✨ <b>ЧТО НОВОГО?</b>\\n"
+            "🎨 Обновили интерфейс — стало красивее, удобнее и эффектнее.\\n"
+            "🎰 Добавили новые игры в казино — больше азарта и возможностей испытать удачу!\\n"
+            "🏢 Починили ошибки с бизнесами — игровая система стала стабильнее.\\n"
+            "⚡ Исправили баги и улучшили игровой функционал.\\n\\n"
+            "🎁 <b>СЕКРЕТНЫЕ ПОДАРКИ</b>\\n"
+            "В случайный момент отправляю 🧸 <b>МИШЕК</b> и 🪙 <b>BLACK COIN</b> игрокам из топа рейтинга!\\n"
+            "🏆 Будь активным, попади в топ и получи шанс забрать награду!\\n\\n"
+            "💰 Строй империю, зарабатывай и испытай удачу!\\n"
+            "👇 <b>ЖМИ НА КНОПКУ И НАЧИНАЙ ИГРУ!</b>"
+        )
+        await context.bot.send_message(
+            chat_id="@promo_blackru",
+            text=announcement,
+            parse_mode="HTML",
+            reply_markup=keyboard,
+            disable_web_page_preview=True
+        )
+        await update.effective_message.reply_text("✅ Пост обновления опубликован в @promo_blackru с кнопкой «🎮 ИГРАТЬ В BLACK RUSSIA».")
+    except Exception as exc:
+        log.exception("Could not publish update announcement")
+        await update.effective_message.reply_text(
+            "❌ Не удалось опубликовать пост. Проверь, что бот — администратор @promo_blackru с правом публикации. "
+            f"Ошибка: {exc}"
+        )
+
 async def publish_games(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user:
@@ -1185,6 +1224,7 @@ def main():
     app.add_handler(CommandHandler("contest", admin_giveaway))
     app.add_handler(CommandHandler("draw", admin_draw))
     app.add_handler(CommandHandler("publish_games", publish_games))
+    app.add_handler(CommandHandler("post", publish_update))
     app.add_handler(CommandHandler("bunker", bunker_cmd))
     app.add_handler(CommandHandler("bunkerstart", bunker_start_cmd))
     app.add_handler(CommandHandler("bunkervote", bunker_vote_cmd))
