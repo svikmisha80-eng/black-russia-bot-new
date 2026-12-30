@@ -17,6 +17,7 @@ ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
 REFERRALS_PER_STAR = 2
 REFERRAL_STAR_REWARD = 1
 DB_PATH = os.getenv("DB_PATH", "stars.db")
+MINI_APP_URL = os.getenv("MINI_APP_URL", "")
 
 logging.basicConfig(level=logging.INFO)
 # Avoid logging Telegram API request URLs, which contain the bot token.
@@ -122,6 +123,8 @@ def menu(user_id=None):
         [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways"),
          InlineKeyboardButton("🎮 Мини-игры", callback_data="mini_games")]
     ]
+    if MINI_APP_URL:
+        buttons.insert(0, [InlineKeyboardButton("🚘 Автомобили и сеты", web_app=__import__("telegram").WebAppInfo(url=MINI_APP_URL))])
     buttons.append([InlineKeyboardButton("➕ Создать конкурс", callback_data="create_contest")])
     return InlineKeyboardMarkup(buttons)
 
