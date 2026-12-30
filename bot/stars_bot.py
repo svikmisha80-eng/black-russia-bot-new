@@ -48,6 +48,14 @@ def db():
         user_id INTEGER PRIMARY KEY, username TEXT, balance INTEGER NOT NULL DEFAULT 0,
         invited INTEGER NOT NULL DEFAULT 0, referrer INTEGER, joined_at TEXT
     )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS promo_codes (
+        code TEXT PRIMARY KEY, reward INTEGER NOT NULL, max_uses INTEGER NOT NULL DEFAULT 0,
+        uses INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS promo_redemptions (
+        code TEXT NOT NULL, user_id INTEGER NOT NULL, redeemed_at TEXT NOT NULL,
+        UNIQUE(code, user_id)
+    )""")
     # Migration: track whether a referral was credited only after subscription.
     columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
     if "referral_rewarded" not in columns:
@@ -471,11 +479,15 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     row = conn.execute("SELECT balance, invited FROM users WHERE user_id=?", (user.id,)).fetchone()
     if q.data == "profile":
         banner = conn.execute("SELECT value FROM settings WHERE key='profile_photo'").fetchone()
-        caption = f"👤 Профиль Black Russia Stars\n\n🆔 ID: {user.id}\n👤 Ник: @{user.username or 'не задан'}\n⭐ Баланс: {row[0]}\n👥 Приглашено: {row[1]}"
+        caption = f"👤 Профиль Black Russia Stars\\n\\n🆔 ID: {user.id}\\n👤 Ник: @{user.username or 'не задан'}\\n⭐ Баланс: {row[0]}\\n👥 Приглашено: {row[1]}"
+        profile_keyboard = InlineKeyboardMarkup([[InlineKeyboardButton("🎟 Промокод", callback_data="promo")], [InlineKeyboardButton("⬅️ Вернуться в меню", callback_data="back_menu")]])
         if banner:
-            await q.message.reply_photo(photo=banner[0], caption=caption, reply_markup=back_menu())
+            await q.message.reply_photo(photo=banner[0], caption=caption, reply_markup=profile_keyboard)
         else:
-            await q.message.reply_text(caption, reply_markup=back_menu())
+            await q.message.reply_text(caption, reply_markup=profile_keyboard)
+    elif q.data == "promo":
+        context.user_data["awaiting_promo_code"] = True
+        await q.message.reply_text("🎟 <b>Активация промокода</b>\\n\\nОтправь промокод одним сообщением. Если он действителен и ещё не использован тобой, награда будет начислена на баланс.", parse_mode="HTML", reply_markup=back_menu())
     elif q.data == "ref":
         link = f"https://t.me/{context.bot.username}?start=ref{user.id}"
         await q.message.reply_text(f"🔗 Твоя реферальная ссылка:\n{link}\n\n⭐ За каждых 2 новых пользователей начисляется 1 звезда.\n🎟 А ещё за каждых 2 приглашённых друзей ты получаешь +1 дополнительный билет в каждом конкурсе!", reply_markup=back_menu())
@@ -594,6 +606,31 @@ async def show_contest_review(message, context):
 
 async def contest_content_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
+    if context.user_data.get("awaiting_promo_code"):
+        code = (message.text or "").strip().upper()
+        if not code or len(code) > 64 or code.startswith("/"):
+            await message.reply_text("⛔ Отправь промокод обычным сообщением (до 64 символов).")
+            return
+        context.user_data["awaiting_promo_code"] = False
+        conn = db()
+        promo = conn.execute("SELECT reward, max_uses, uses, active FROM promo_codes WHERE code=?", (code,)).fetchone()
+        if not promo or not promo[3] or (promo[1] > 0 and promo[2] >= promo[1]):
+            conn.close()
+            await message.reply_text("❌ Промокод не найден, отключён или лимит активаций исчерпан.")
+            return
+        try:
+            conn.execute("INSERT INTO promo_redemptions(code,user_id,redeemed_at) VALUES(?,?,?)", (code, update.effective_user.id, datetime.utcnow().isoformat()))
+        except sqlite3.IntegrityError:
+            conn.close()
+            await message.reply_text("⚠️ Ты уже активировал этот промокод.")
+            return
+        conn.execute("UPDATE promo_codes SET uses=uses+1 WHERE code=?", (code,))
+        conn.execute("UPDATE users SET balance=balance+? WHERE user_id=?", (promo[0], update.effective_user.id))
+        conn.commit()
+        balance = conn.execute("SELECT balance FROM users WHERE user_id=?", (update.effective_user.id,)).fetchone()[0]
+        conn.close()
+        await message.reply_text(f"🎉 Промокод активирован!\\n\\n⭐ Начислено: {promo[0]} звёзд\\n💰 Твой баланс: {balance} ⭐", reply_markup=back_menu())
+        return
     # Remove user input in private bot chats to keep the conversation tidy.
     try:
         if message and message.chat.type == "private":
@@ -1215,12 +1252,50 @@ async def post_shutdown(app):
         except asyncio.CancelledError:
             pass
 
+async def admin_create_promo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("⛔ Команда доступна только администратору.")
+        return
+    if len(context.args) < 2 or not context.args[1].isdigit():
+        await update.message.reply_text("Формат: /promocreate КОД ЗВЁЗД [ЛИМИТ]\nПример: /promocreate START2027 10 100\\nЛимит 0 или пропущенный — без ограничений.")
+        return
+    code = context.args[0].strip().upper()
+    reward = int(context.args[1])
+    max_uses = int(context.args[2]) if len(context.args) > 2 and context.args[2].isdigit() else 0
+    if not code or len(code) > 64 or reward < 1 or reward > 1000000 or max_uses < 0:
+        await update.message.reply_text("⛔ Проверь код, награду (1–1 000 000) и лимит активаций.")
+        return
+    conn = db()
+    try:
+        conn.execute("INSERT INTO promo_codes(code,reward,max_uses,created_at) VALUES(?,?,?,?)", (code,reward,max_uses,datetime.utcnow().isoformat()))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.close()
+        await update.message.reply_text("❌ Такой промокод уже существует.")
+        return
+    conn.close()
+    await update.message.reply_text(f"✅ Промокод {code} создан. Награда: {reward} ⭐; лимит активаций: {max_uses or 'без ограничений'}.")
+
+async def admin_disable_promo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("⛔ Команда доступна только администратору.")
+        return
+    if not context.args:
+        await update.message.reply_text("Формат: /promodisable КОД")
+        return
+    conn = db()
+    cur = conn.execute("UPDATE promo_codes SET active=0 WHERE code=?", (context.args[0].strip().upper(),))
+    conn.commit(); conn.close()
+    await update.message.reply_text("✅ Промокод отключён." if cur.rowcount else "❌ Промокод не найден.")
+
 def main():
     if not TOKEN:
         raise RuntimeError("Set BOT_TOKEN in Railway Variables")
     app = Application.builder().token(TOKEN).post_init(post_init).post_shutdown(post_shutdown).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("user", admin_user_profile))
+    app.add_handler(CommandHandler("promocreate", admin_create_promo))
+    app.add_handler(CommandHandler("promodisable", admin_disable_promo))
     app.add_handler(CommandHandler("contest", admin_giveaway))
     app.add_handler(CommandHandler("draw", admin_draw))
     app.add_handler(CommandHandler("publish_games", publish_games))
