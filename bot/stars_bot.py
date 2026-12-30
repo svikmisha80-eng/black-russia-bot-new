@@ -121,10 +121,7 @@ def menu(user_id=None):
         [InlineKeyboardButton("📢 Наш канал", url=f"https://t.me/{CHANNEL.lstrip('@')}")],
         [InlineKeyboardButton("⭐ Отзывы", url="https://t.me/SHRinckoOTZ")],
         [InlineKeyboardButton("🛡 Гарант", url="https://t.me/SHRincko")],
-        [InlineKeyboardButton("🎁 Конкурсы", callback_data="giveaways"),
-         InlineKeyboardButton("🎮 Мини-игры", callback_data="mini_games")]
     ]
-    buttons.append([InlineKeyboardButton("➕ Создать конкурс", callback_data="create_contest")])
     return InlineKeyboardMarkup(buttons)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
