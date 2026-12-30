@@ -140,9 +140,48 @@ async def check_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         await subscription_message(update, context)
 
+async def publish_games(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if not user:
+        return
+    try:
+        member = await context.bot.get_chat_member(CHANNEL, user.id)
+        if member.status not in ("administrator", "creator"):
+            await update.effective_message.reply_text("⛔ Команда доступна только администраторам канала.")
+            return
+        bot_member = await context.bot.get_chat_member(CHANNEL, context.bot.id)
+        if bot_member.status not in ("administrator", "creator"):
+            await update.effective_message.reply_text("⛔ Сначала назначь бота администратором канала с правом публиковать сообщения.")
+            return
+        text = (
+            "<b>🎰 НОВИНКА В EMPIRE SWAROVSKI!</b>\\n\\n"
+            "В игру добавлены казино-игры:\\n"
+            "🎲 <b>Кости</b> — играй с другими участниками и забирай банк!\\n"
+            "🎡 <b>Рулетка</b> — делай ставку и проверяй удачу!\\n"
+            "🚀 <b>Ракетка</b> — следи за ростом множителя и успей забрать выигрыш до падения!\\n\\n"
+            "💰 Испытай удачу, зарабатывай и развивай свою империю!\\n\\n"
+            "👇 <b>ЖМИ НА КНОПКУ И ЗАХОДИ В ИГРУ!</b>"
+        )
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("🎮 ИГРАТЬ", url="https://t.me/BlackfarmBR_bot?startapp")]
+        ])
+        await context.bot.send_message(
+            chat_id=CHANNEL,
+            text=text,
+            parse_mode=ParseMode.HTML,
+            reply_markup=keyboard,
+            disable_web_page_preview=True
+        )
+        await update.effective_message.reply_text("✅ Объявление опубликовано в канале " + CHANNEL)
+    except Exception:
+        log.exception("Game announcement publish failed")
+        await update.effective_message.reply_text(
+            "❌ Не удалось опубликовать. Проверь, что бот добавлен администратором канала и имеет право публиковать сообщения."
+        )
+
 async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text(
-        "/start — меню\n/online — онлайн серверов\n/top — топ серверов\n/check — проверить подписку",
+        "/start — меню\n/online — онлайн серверов\n/top — топ серверов\n/check — проверить подписку\\n/publish_games — опубликовать анонс казино (для администраторов канала)",
         reply_markup=menu())
 
 async def buttons(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -188,6 +227,7 @@ def main():
     app.add_handler(CommandHandler("top", top))
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("check", check_cmd))
+    app.add_handler(CommandHandler("publish_games", publish_games))
     app.add_handler(CallbackQueryHandler(buttons))
     app.run_polling()
 
