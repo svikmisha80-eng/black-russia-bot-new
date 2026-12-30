@@ -9,7 +9,7 @@ import psycopg2
 from urllib.parse import quote
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo, MenuButtonWebApp
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
 TOKEN = os.getenv("BOT_TOKEN")
@@ -1251,6 +1251,17 @@ async def scheduled_publication_worker(app):
 async def post_init(app):
     me = await app.bot.get_me()
     log.info("Black Russia Stars started as @%s", me.username)
+    if MINI_APP_URL:
+        try:
+            await app.bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(
+                    text="ИГРАТЬ",
+                    web_app=WebAppInfo(url=MINI_APP_URL)
+                )
+            )
+            log.info("Telegram chat menu button configured as ИГРАТЬ")
+        except Exception:
+            log.exception("Could not configure Telegram ИГРАТЬ menu button")
     app.bot_data["scheduled_publication_task"] = asyncio.create_task(scheduled_publication_worker(app))
 
 async def post_shutdown(app):
