@@ -1,1 +1,1 @@
-{"name":"black-russia-miniapp","version":"1.0.0","private":true,"scripts":{"start":"node miniapp-server.js"}}
+{"name":"black-russia-miniapp","version":"1.0.0","private":true,"scripts":{"start":"node miniapp-server.js"},"dependencies":{"pg":"^8.16.3"}}
