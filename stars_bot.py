@@ -1081,13 +1081,10 @@ async def publish_games(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.effective_message.reply_text("⛔ Команда доступна только администраторам канала @promo_blackru.")
             return
         await get_bot_membership(context, "@promo_blackru")
-        if not MINI_APP_URL:
-            await update.effective_message.reply_text(
-                "❌ Не задан MINI_APP_URL — кнопка игры не может открыть Mini App с Telegram-авторизацией."
-            )
-            return
+        # Channel posts cannot contain Telegram Web App buttons. Send users to
+        # the bot first; its private-chat menu has the authenticated Web App button.
         keyboard = InlineKeyboardMarkup([
-            [InlineKeyboardButton("🎮 ИГРАТЬ", web_app=WebAppInfo(url=MINI_APP_URL))]
+            [InlineKeyboardButton("🎮 ИГРАТЬ", url="https://t.me/BlackfarmBR_bot?start=play")]
         ])
         announcement = (
             "🎰 <b>НОВИНКА В EMPIRE SWAROVSKI!</b>\n\n"
