@@ -154,12 +154,12 @@ async def publish_games(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.effective_message.reply_text("⛔ Сначала назначь бота администратором канала с правом публиковать сообщения.")
             return
         text = (
-            "<b>🎰 НОВИНКА В EMPIRE SWAROVSKI!</b>\\n\\n"
-            "В игру добавлены казино-игры:\\n"
-            "🎲 <b>Кости</b> — играй с другими участниками и забирай банк!\\n"
-            "🎡 <b>Рулетка</b> — делай ставку и проверяй удачу!\\n"
-            "🚀 <b>Ракетка</b> — следи за ростом множителя и успей забрать выигрыш до падения!\\n\\n"
-            "💰 Испытай удачу, зарабатывай и развивай свою империю!\\n\\n"
+            "<b>🎰 НОВИНКА В EMPIRE SWAROVSKI!</b>\n\n"
+            "В игру добавлены казино-игры:\n"
+            "🎲 <b>Кости</b> — играй с другими участниками и забирай банк!\n"
+            "🎡 <b>Рулетка</b> — делай ставку и проверяй удачу!\n"
+            "🚀 <b>Ракетка</b> — следи за ростом множителя и успей забрать выигрыш до падения!\n\n"
+            "💰 Испытай удачу, зарабатывай и развивай свою империю!\n\n"
             "👇 <b>ЖМИ НА КНОПКУ И ЗАХОДИ В ИГРУ!</b>"
         )
         keyboard = InlineKeyboardMarkup([
@@ -181,7 +181,7 @@ async def publish_games(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text(
-        "/start — меню\n/online — онлайн серверов\n/top — топ серверов\n/check — проверить подписку\\n/publish_games — опубликовать анонс казино (для администраторов канала)",
+        "/start — меню\n/online — онлайн серверов\n/top — топ серверов\n/check — проверить подписку\n/publish_games — опубликовать анонс казино (для администраторов канала)",
         reply_markup=menu())
 
 async def buttons(update: Update, context: ContextTypes.DEFAULT_TYPE):
