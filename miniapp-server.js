@@ -70,7 +70,7 @@ async function api(req,res,url){
   const db=await pool.connect();let ownerId=null,ownerName='',redeemerBalance=0;
   try{
    await db.query('BEGIN');
-   const promo=await db.query('SELECT owner_id,max_uses,uses,active FROM miniapp_promo_codes WHERE code=$1 FOR UPDATE',[code]);
+   const promo=await db.query('SELECT owner_id,reward,max_uses,uses,active FROM miniapp_promo_codes WHERE code=$1 FOR UPDATE',[code]);
    if(!promo.rowCount||!promo.rows[0].active||(promo.rows[0].max_uses>0&&promo.rows[0].uses>=promo.rows[0].max_uses))throw Error('Промокод недействителен или лимит активаций исчерпан.');
    ownerId=promo.rows[0].owner_id===null?null:String(promo.rows[0].owner_id);
    if(ownerId===u.id)throw Error('Нельзя активировать собственный промокод.');
@@ -78,21 +78,21 @@ async function api(req,res,url){
    if(old.rowCount)throw Error('Ты уже активировал этот промокод.');
    await db.query('INSERT INTO miniapp_promo_redemptions(code,telegram_id) VALUES($1,$2)',[code,u.id]);
    await db.query('UPDATE miniapp_promo_codes SET uses=uses+1 WHERE code=$1',[code]);
-   await db.query('UPDATE casino_users SET balance=balance+3000 WHERE telegram_id=$1',[u.id]);
+   const reward=Number(promo.rows[0].reward);\n   await db.query('UPDATE casino_users SET balance=balance+$2 WHERE telegram_id=$1',[u.id,reward]);
    const b=await db.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);redeemerBalance=Number(b.rows[0].balance);
    if(ownerId){await db.query('UPDATE casino_users SET balance=balance+5000 WHERE telegram_id=$1',[ownerId]);const n=await db.query('SELECT username FROM casino_users WHERE telegram_id=$1',[ownerId]);ownerName=n.rows[0]?.username||'Владелец';}
-   await db.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,3000,'promo_redeem')",[u.id]);
+   await db.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,$2,'promo_redeem')",[u.id,reward]);
    if(ownerId)await db.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,5000,'promo_owner_bonus')",[ownerId]);
    await db.query('COMMIT');
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
   if(ownerId&&process.env.BOT_TOKEN){try{const message='🎟 Твой промокод '+code+' активирован!\\n👤 Игрок: '+u.name+' (ID '+u.id+')\\n💰 Тебе начислено: +5 000 ₽ на баланс Mini App.';await fetch('https://api.telegram.org/bot'+process.env.BOT_TOKEN+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:ownerId,text:message})});}catch(e){console.error('Promo owner notification failed:',e.message);}}
-  return send(res,200,{ok:true,reward:3000,ownerReward:ownerId?5000:0,balance:redeemerBalance});
+  return send(res,200,{ok:true,reward,ownerReward:ownerId?5000:0,balance:redeemerBalance});
  }
  if(url.pathname==='/api/promo/create'&&m==='POST'){
   if(!process.env.ADMIN_ID||String(u.id)!==String(process.env.ADMIN_ID))return send(res,403,{error:'Команда доступна только администратору.'});
-  const body=await readBody(req),code=String(body.code||'').trim().toUpperCase(),ownerId=String(body.ownerId||'').trim(),maxUses=Math.floor(Number(body.maxUses)||0);
-  if(!/^[A-Z0-9_-]{1,64}$/.test(code)||!/^\\d{1,20}$/.test(ownerId)||!Number.isInteger(maxUses)||maxUses<0||maxUses>10000000)return send(res,400,{error:'Укажи корректный код, Telegram ID владельца и лимит активаций.'});
-  try{await pool.query('INSERT INTO casino_users(telegram_id,username) VALUES($1,$2) ON CONFLICT(telegram_id) DO NOTHING',[ownerId,'Владелец промокода']);await pool.query('INSERT INTO miniapp_promo_codes(code,reward,max_uses,owner_id) VALUES($1,3000,$2,$3)',[code,maxUses,ownerId]);return send(res,201,{ok:true,code,reward:3000,ownerReward:5000,ownerId,maxUses});}catch(e){if(e.code==='23505')return send(res,409,{error:'Такой промокод уже существует.'});throw e;}
+  const body=await readBody(req),code=String(body.code||'').trim().toUpperCase(),ownerId=String(body.ownerId||'').trim(),maxUses=Math.floor(Number(body.maxUses)||0),reward=Math.floor(Number(body.reward)||3000);
+  if(!/^[A-Z0-9_-]{1,64}$/.test(code)||!/^\\d{1,20}$/.test(ownerId)||!Number.isInteger(maxUses)||maxUses<0||maxUses>10000000||!Number.isInteger(reward)||reward<1||reward>1000000000)return send(res,400,{error:'Укажи корректный код, Telegram ID владельца, награду и лимит активаций.'});
+  try{await pool.query('INSERT INTO casino_users(telegram_id,username) VALUES($1,$2) ON CONFLICT(telegram_id) DO NOTHING',[ownerId,'Владелец промокода']);await pool.query('INSERT INTO miniapp_promo_codes(code,reward,max_uses,owner_id) VALUES($1,$2,$3,$4)',[code,reward,maxUses,ownerId]);return send(res,201,{ok:true,code,reward,ownerReward:5000,ownerId,maxUses});}catch(e){if(e.code==='23505')return send(res,409,{error:'Такой промокод уже существует.'});throw e;}
  }
  if(url.pathname==='/api/profile/server'&&m==='GET'){const q=await pool.query('SELECT selected_server FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{serverId:q.rows[0]?.selected_server||null});}
  if(url.pathname==='/api/profile/server'&&m==='POST'){const body=await readBody(req),serverId=Number(body.serverId);if(!Number.isInteger(serverId)||serverId<1||serverId>94)return send(res,400,{error:'Выбери сервер из списка Black Russia.'});await pool.query('UPDATE casino_users SET selected_server=$1 WHERE telegram_id=$2',[serverId,u.id]);return send(res,200,{ok:true,serverId});}
