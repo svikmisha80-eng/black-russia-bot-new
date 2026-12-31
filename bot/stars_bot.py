@@ -1376,6 +1376,36 @@ async def admin_minapp_promo(update: Update, context: ContextTypes.DEFAULT_TYPE)
             log.exception("Mini App promo creation failed")
             await update.effective_message.reply_text("❌ Не удалось создать код в Mini App. Проверь DATABASE_URL и таблицы промокодов.")
 
+async def admin_give(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
+        await update.effective_message.reply_text("⛔ Команда доступна только администратору.")
+        return
+    if len(context.args) != 2 or not context.args[0].isdigit() or not context.args[1].isdigit():
+        await update.effective_message.reply_text("Формат: /give TELEGRAM_ID СУММА\nПример: /give 7825360083 500000")
+        return
+    target_id, amount = int(context.args[0]), int(context.args[1])
+    if target_id <= 0 or amount <= 0 or amount > 1000000000:
+        await update.effective_message.reply_text("⛔ ID и сумма должны быть положительными. Максимум — 1 000 000 000 ₽.")
+        return
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        await update.effective_message.reply_text("❌ Не настроен DATABASE_URL.")
+        return
+    try:
+        conn = psycopg2.connect(database_url, sslmode="require")
+        cur = conn.cursor()
+        cur.execute("INSERT INTO casino_users(telegram_id,username) VALUES(%s,%s) ON CONFLICT(telegram_id) DO NOTHING", (target_id, "Игрок"))
+        cur.execute("INSERT INTO empire_admin_grants(telegram_id,amount,created_by) VALUES(%s,%s,%s)", (target_id, amount, update.effective_user.id))
+        conn.commit(); cur.close(); conn.close()
+        await update.effective_message.reply_text(
+            f"✅ Бонус поставлен в очередь для Mini App!\n👤 ID: {target_id}\n💰 Начисление: +{amount:,} ₽\nИгроку нужно открыть Mini App через Telegram, чтобы получить деньги.".replace(",", " ")
+        )
+    except Exception:
+        log.exception("Admin Mini App grant failed")
+        try: conn.rollback(); conn.close()
+        except Exception: pass
+        await update.effective_message.reply_text("❌ Не удалось создать начисление. Проверь DATABASE_URL и доступность Mini App БД.")
+
 async def admin_disable_promo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
         await update.message.reply_text("⛔ Команда доступна только администратору.")
@@ -1395,7 +1425,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("user", admin_user_profile))
     app.add_handler(CommandHandler("promocreate", admin_create_promo))
-    app.add_handler(CommandHandler("minipromo", admin_minapp_promo))
+    app.add_handler(CommandHandler("minipromo", admin_minapp_promo))\n    app.add_handler(CommandHandler("give", admin_give))
     app.add_handler(CommandHandler("promodisable", admin_disable_promo))
     app.add_handler(CommandHandler("contest", admin_giveaway))
     app.add_handler(CommandHandler("draw", admin_draw))
