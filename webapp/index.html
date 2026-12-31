@@ -668,7 +668,8 @@ document.addEventListener('click',function(event){
 /* Subtle ambient snow only; decorative artwork remains stationary. */
 (()=>{const addSnow=()=>{if(!document.getElementById('empireSoftSnow')){const layer=document.createElement('div');layer.id='empireSoftSnow';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer)}};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addSnow,{once:true});else addSnow()})();
 </script><script>
-(async function mandatorySubscriptionGate(){
+(async function claimAdminCashGrant(){try{const r=await fetch('/api/admin/grants/claim',{method:'POST',headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'Не удалось проверить бонус.');if(Number(d.amount)>0){s.cash+=Number(d.amount);save();toast('🎁 Админ-бонус получен: +'+Number(d.amount).toLocaleString('ru-RU')+' ₽');}}catch(e){console.warn('Admin grant claim:',e.message)}}
+async function mandatorySubscriptionGate(){
  const gate=document.getElementById('subscriptionGate'),check=document.getElementById('checkSubscriptionBtn'),msg=document.getElementById('subscriptionMessage');
  if(!gate||!check)return;
  gate.style.display='flex';
@@ -678,7 +679,7 @@ document.addEventListener('click',function(event){
    const r=await fetch('/api/subscription/check',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});
    const d=await r.json();
    if(!r.ok)throw Error(d.error||'Не удалось проверить подписку.');
-   if(d.subscribed){gate.remove();document.body.style.overflow='';}
+   if(d.subscribed){gate.remove();document.body.style.overflow='';claimAdminCashGrant();}
    else msg.textContent='Подписка не найдена. Подпишись на канал и проверь ещё раз.';
   }catch(e){msg.textContent=e.message||'Ошибка проверки. Открой Mini App через Telegram.'}
   finally{check.disabled=false;check.textContent='✅ ПРОВЕРИТЬ ПОДПИСКУ'}
