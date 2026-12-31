@@ -1349,7 +1349,7 @@ async def admin_minapp_promo(update: Update, context: ContextTypes.DEFAULT_TYPE)
     code=context.args[0].strip().upper()
     owner_id=context.args[1].strip()
     max_uses=int(context.args[2]) if len(context.args)>2 and context.args[2].isdigit() else 0
-    if not code or len(code)>64 or not code.replace("_","").replace("-","").isalnum() or not owner_id.isdigit() or len(owner_id)>20 or max_uses<0:
+    if not code or len(code)>64 or not code.replace("_","").replace("-","").isalnum() or (owner_id!='0' and not owner_id.isdigit()) or len(owner_id)>20 or max_uses<0:
         await update.effective_message.reply_text("⛔ Проверь код, Telegram ID и лимит.")
         return
     database_url=os.getenv("DATABASE_URL")
@@ -1359,8 +1359,8 @@ async def admin_minapp_promo(update: Update, context: ContextTypes.DEFAULT_TYPE)
     try:
         conn=psycopg2.connect(database_url,sslmode="require")
         cur=conn.cursor()
-        cur.execute("INSERT INTO casino_users(telegram_id,username) VALUES(%s,%s) ON CONFLICT(telegram_id) DO NOTHING",(int(owner_id),"Владелец промокода"))
-        cur.execute("INSERT INTO miniapp_promo_codes(code,reward,max_uses,owner_id) VALUES(%s,%s,%s,%s)",(code,reward,max_uses,int(owner_id)))
+        cur.execute("INSERT INTO casino_users(telegram_id,username) VALUES(%s,%s) ON CONFLICT(telegram_id) DO NOTHING",(int(owner_id) if owner_id!='0' else 0,"Владелец промокода"))
+        cur.execute("INSERT INTO miniapp_promo_codes(code,reward,max_uses,owner_id) VALUES(%s,%s,%s,%s)",(code,reward,max_uses,(int(owner_id) if owner_id!='0' else None)))
         conn.commit();cur.close();conn.close()
         await update.effective_message.reply_text(
             f"✅ Персональный промокод {code} создан в Mini App!\n"
