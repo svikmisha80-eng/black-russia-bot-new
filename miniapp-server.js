@@ -78,7 +78,8 @@ async function api(req,res,url){
    if(old.rowCount)throw Error('Ты уже активировал этот промокод.');
    await db.query('INSERT INTO miniapp_promo_redemptions(code,telegram_id) VALUES($1,$2)',[code,u.id]);
    await db.query('UPDATE miniapp_promo_codes SET uses=uses+1 WHERE code=$1',[code]);
-   const reward=Number(promo.rows[0].reward);\n   await db.query('UPDATE casino_users SET balance=balance+$2 WHERE telegram_id=$1',[u.id,reward]);
+   const reward=Number(promo.rows[0].reward);
+   await db.query('UPDATE casino_users SET balance=balance+$2 WHERE telegram_id=$1',[u.id,reward]);
    const b=await db.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);redeemerBalance=Number(b.rows[0].balance);
    if(ownerId){await db.query('UPDATE casino_users SET balance=balance+5000 WHERE telegram_id=$1',[ownerId]);const n=await db.query('SELECT username FROM casino_users WHERE telegram_id=$1',[ownerId]);ownerName=n.rows[0]?.username||'Владелец';}
    await db.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,$2,'promo_redeem')",[u.id,reward]);
