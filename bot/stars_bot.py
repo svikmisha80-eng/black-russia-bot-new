@@ -113,14 +113,25 @@ async def get_bot_membership(context, chat_id):
         log.exception("Could not verify bot administrator status in chat %s", chat_id)
         raise RuntimeError(f"Telegram не подтвердил права бота. getChatMember: {first_error}; список администраторов: {fallback_error}") from fallback_error
 async def subscribed(context, user_id):
-    """Require membership in both the bot channel and promo channel."""
+    """Проверяет подписку на оба канала; учитывает restricted с is_member=True."""
     for channel in (CHANNEL, REQUIRED_CHANNEL):
         try:
-            member = await context.bot.get_chat_member(channel, user_id)
-            if member.status not in ("member", "administrator", "creator"):
+            chat = await context.bot.get_chat(channel)
+            member = await context.bot.get_chat_member(chat.id, user_id)
+            status = member.status
+            is_subscribed = status in ("member", "administrator", "creator") or (
+                status == "restricted" and bool(getattr(member, "is_member", False))
+            )
+            log.info("Subscription check: channel=%s (%s), user=%s, status=%s, subscribed=%s",
+                     getattr(chat, "username", None) or chat.id, chat.id, user_id, status, is_subscribed)
+            if not is_subscribed:
                 return False
-        except Exception:
-            log.warning("Subscription check failed for %s / user %s", channel, user_id, exc_info=True)
+        except Exception as exc:
+            log.error(
+                "Subscription check ERROR: channel=%s user=%s. "
+                "Убедитесь, что бот добавлен администратором канала и CHANNEL/REQUIRED_CHANNEL указаны верно. Ошибка: %s",
+                channel, user_id, exc, exc_info=True
+            )
             return False
     return True
 
@@ -486,7 +497,14 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             else:
                 await context.bot.send_message(chat_id=q.message.chat_id, text=caption, reply_markup=menu())
         else:
-            await q.message.reply_text("Подпишись на канал и нажми «Проверить подписку» ещё раз.")
+            await q.message.reply_text(
+                "❌ Подписка пока не подтверждена.\n\n"
+                "Подпишись на оба канала:\n"
+                f"• {channel_url(CHANNEL)}\n"
+                f"• {REQUIRED_CHANNEL_URL}\n\n"
+                "После подписки нажми «✅ Проверить подписку» ещё раз. "
+                "Если всё равно не пропускает, сообщи администратору — возможно, боту нужны права администратора в канале."
+            )
         return
     if not await subscribed(context, user.id):
         await q.message.reply_text("⛔ Сначала подпишись на канал, затем снова нажми нужную кнопку.")
