@@ -1,7 +1,7 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {Pool}=require('pg');
 const root=path.join(__dirname,'webapp'),port=Number(process.env.PORT||8080);
-const MAINTENANCE_MODE=true;
+const MAINTENANCE_MODE=false;
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_URL?{rejectUnauthorized:false}:undefined,max:10});
 async function initDb(){
  await pool.query("CREATE TABLE IF NOT EXISTS casino_users(telegram_id BIGINT PRIMARY KEY,username TEXT NOT NULL DEFAULT 'Игрок',balance BIGINT NOT NULL DEFAULT 1500 CHECK(balance>=0),created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());"+
@@ -41,6 +41,7 @@ function newCode(){return crypto.randomBytes(4).toString('hex').toUpperCase().sl
 async function api(req,res,url){
  try{
  const u=await auth(req),m=req.method||'GET',p=url.pathname.split('/').filter(Boolean);
+ if(!isAdmin(u))return send(res,403,{error:'Доступ временно открыт только администраторам.'});
  const referral=String(url.searchParams.get('ref')||'');if(/^\d{1,20}$/.test(referral)&&referral!==u.id){await pool.query('INSERT INTO empire_daily_referrals(referrer_id,invitee_id) SELECT $1,$2 WHERE EXISTS(SELECT 1 FROM casino_users WHERE telegram_id=$1) ON CONFLICT(invitee_id) DO NOTHING',[referral,u.id]);}
  if(url.pathname==='/api/daily/invite/claim'&&m==='POST'){const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT telegram_id FROM casino_users WHERE telegram_id=$1 FOR UPDATE',[u.id]);const old=await c.query('SELECT 1 FROM casino_transactions WHERE telegram_id=$1 AND kind=\'daily_invite_reward\' AND created_at>=date_trunc(\'day\',NOW())',[u.id]);if(old.rowCount)throw Error('Награда за приглашение уже получена сегодня.');const invited=await c.query('SELECT invitee_id FROM empire_daily_referrals WHERE referrer_id=$1 AND created_at>=date_trunc(\'day\',NOW()) LIMIT 1',[u.id]);if(!invited.rowCount)throw Error('Пока нет подтверждённого нового игрока. Пригласи друга по своей ссылке и дождись, пока он откроет игру.');await c.query('UPDATE casino_users SET balance=balance+1500 WHERE telegram_id=$1',[u.id]);await c.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,1500,'daily_invite_reward')",[u.id]);await c.query('COMMIT');const q=await pool.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{ok:true,reward:1500,balance:Number(q.rows[0].balance)});}catch(e){await c.query('ROLLBACK');return send(res,400,{error:e.message||'Не удалось проверить задание.'});}finally{c.release();}}
  if(url.pathname==='/api/subscription/check'&&m==='GET'){
