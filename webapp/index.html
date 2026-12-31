@@ -730,13 +730,17 @@ function adminOpenPanel(){
  adminLoadBalances();
 }
 (async function adminInit(){
- try{
-  const r=await fetch('/api/admin/balances',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});
-  if(r.ok){
-   document.getElementById('adminPanelBottomButton').style.display='block';
-   const d=await r.json();
-   document.getElementById('adminBalanceSummary').textContent='Всего игроков: '+Number(d.total||0).toLocaleString('ru-RU');
-  }
- }catch(e){console.warn('Admin panel unavailable:',e.message);}
+ const button=document.getElementById('adminPanelBottomButton');
+ const summary=document.getElementById('adminBalanceSummary');
+ // Показываем кнопку по Telegram ID; сервер отдельно и строго проверяет доступ к данным и операциям.
+ if(String(getTelegramUser().id||'')==='7825360083'){
+  button.style.display='block';
+  try{
+   const r=await fetch('/api/admin/balances',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});
+   const d=await r.json().catch(()=>({}));
+   if(r.ok)summary.textContent='Всего игроков: '+Number(d.total||0).toLocaleString('ru-RU');
+   else summary.textContent=d.error||'Не удалось подтвердить права администратора на сервере.';
+  }catch(e){summary.textContent='Нет связи с сервером. Нажми «Обновить список».';}
+ }
 })();
 </script></body></html>
