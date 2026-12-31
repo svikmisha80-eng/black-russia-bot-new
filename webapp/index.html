@@ -704,9 +704,9 @@ async function adminLoadBalances(){
    const id=document.createElement('small');id.style.cssText='display:block;color:#8f9cad;font-size:10px';id.textContent='ID: '+p.telegram_id;
    const balance=document.createElement('strong');balance.style.cssText='color:#f0c65c;font-size:13px;white-space:nowrap';balance.textContent=Number(p.balance).toLocaleString('ru-RU')+' ₽';
    info.append(name,id);row.append(info,balance);
-   if(String(p.balance)==='6000000000'){
+   if(BigInt(String(p.balance||'0'))>6000000000n){
     const reset=document.createElement('button');reset.type='button';reset.textContent='ОБНУЛИТЬ ЭТОГО ИГРОКА';reset.style.cssText='grid-column:1/-1;padding:10px;border:1px solid #b94d4d;border-radius:9px;background:#4a1717;color:#fff;font-weight:900';
-    reset.onclick=()=>adminResetBalance(String(p.telegram_id),String(p.username||'Игрок'));
+    reset.onclick=()=>adminResetBalance(String(p.telegram_id),String(p.username||'Игрок'),String(p.balance));
     row.append(reset);
    }
    box.append(row);
@@ -714,10 +714,10 @@ async function adminLoadBalances(){
   if(!d.players?.length)box.textContent='Игроков пока нет.';
  }catch(e){box.textContent=e.message||'Ошибка загрузки';summary.textContent='Не удалось получить балансы.';}
 }
-async function adminResetBalance(telegramId,username){
+async function adminResetBalance(telegramId,username,expectedBalance){
  if(!confirm('Обнулить баланс игрока '+username+' (ID '+telegramId+')?\nБудет изменён только этот аккаунт, если его текущий баланс всё ещё ровно 6 000 000 000 ₽.'))return;
  try{
-  const r=await fetch('/api/admin/balances/reset',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':getTelegramInitData()},body:JSON.stringify({telegramId,expectedBalance:'6000000000',confirm:'RESET_6000000000'})});
+  const r=await fetch('/api/admin/balances/reset',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':getTelegramInitData()},body:JSON.stringify({telegramId,expectedBalance,confirm:'RESET_'+expectedBalance})});
   const d=await r.json();if(!r.ok)throw Error(d.error||'Не удалось обнулить баланс.');
   toast('Баланс игрока обнулён.');await adminLoadBalances();
  }catch(e){toast(e.message||'Ошибка обнуления.');}
@@ -725,7 +725,7 @@ async function adminResetBalance(telegramId,username){
 (async function adminInit(){
  try{
   const r=await fetch('/api/admin/balances',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});
-  if(r.ok){document.getElementById('adminBalancePanel').style.display='block';const d=await r.json();document.getElementById('adminBalanceSummary').textContent='Всего игроков: '+Number(d.total||0).toLocaleString('ru-RU');const box=document.getElementById('adminBalanceRows');box.replaceChildren();(d.players||[]).forEach(p=>{const row=document.createElement('div');row.style.cssText='padding:10px;border:1px solid #ffffff18;border-radius:12px;background:#0b1119;display:flex;justify-content:space-between;gap:8px';const info=document.createElement('span');info.textContent=(p.username||'Игрок')+' · ID '+p.telegram_id;const bal=document.createElement('b');bal.style.color='#f0c65c';bal.textContent=Number(p.balance).toLocaleString('ru-RU')+' ₽';row.append(info,bal);if(String(p.balance)==='6000000000'){const reset=document.createElement('button');reset.textContent='ОБНУЛИТЬ';reset.style.cssText='grid-column:1/-1;padding:8px;border:1px solid #b94d4d;border-radius:8px;background:#4a1717;color:#fff;font-weight:900';reset.onclick=()=>adminResetBalance(String(p.telegram_id),String(p.username||'Игрок'));row.append(reset);}box.append(row);});}
+  if(r.ok){document.getElementById('adminBalancePanel').style.display='block';const d=await r.json();document.getElementById('adminBalanceSummary').textContent='Всего игроков: '+Number(d.total||0).toLocaleString('ru-RU');const box=document.getElementById('adminBalanceRows');box.replaceChildren();(d.players||[]).forEach(p=>{const row=document.createElement('div');row.style.cssText='padding:10px;border:1px solid #ffffff18;border-radius:12px;background:#0b1119;display:flex;justify-content:space-between;gap:8px';const info=document.createElement('span');info.textContent=(p.username||'Игрок')+' · ID '+p.telegram_id;const bal=document.createElement('b');bal.style.color='#f0c65c';bal.textContent=Number(p.balance).toLocaleString('ru-RU')+' ₽';row.append(info,bal);if(BigInt(String(p.balance||'0'))>6000000000n){const reset=document.createElement('button');reset.textContent='ОБНУЛИТЬ';reset.style.cssText='grid-column:1/-1;padding:8px;border:1px solid #b94d4d;border-radius:8px;background:#4a1717;color:#fff;font-weight:900';reset.onclick=()=>adminResetBalance(String(p.telegram_id),String(p.username||'Игрок'),String(p.balance));row.append(reset);}box.append(row);});}
  }catch(e){console.warn('Admin panel unavailable:',e.message);}
 })();
 </script></body></html>
