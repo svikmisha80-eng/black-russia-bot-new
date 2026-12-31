@@ -72,17 +72,18 @@ async function api(req,res,url){
  }
  if(url.pathname==='/api/admin/balances/reset'&&m==='POST'){
   if(!process.env.ADMIN_ID||String(u.id)!==String(process.env.ADMIN_ID))return send(res,403,{error:'Доступ только администратору.'});
-  const body=await readBody(req),target=String(body.telegramId||'').trim();
-  if(!/^\d{1,20}$/.test(target)||body.expectedBalance!=='6000000000'||body.confirm!=='RESET_6000000000')return send(res,400,{error:'Подтверждение не прошло. Обнуление разрешено только для баланса ровно 6 000 000 000 ₽.'});
+  const body=await readBody(req),target=String(body.telegramId||'').trim(),expected=String(body.expectedBalance||'');
+  let expectedAmount;try{if(!/^\\d{1,20}$/.test(expected))throw Error();expectedAmount=BigInt(expected);}catch(e){return send(res,400,{error:'Некорректная ожидаемая сумма.'});}
+  if(!/^\\d{1,20}$/.test(target)||expectedAmount<=6000000000n||body.confirm!=='RESET_'+expected)return send(res,400,{error:'Обнуление разрешено только для баланса больше 6 000 000 000 ₽ с точным подтверждением.'});
   const c=await pool.connect();try{
    await c.query('BEGIN');
    const q=await c.query('SELECT telegram_id::text AS telegram_id,username,balance::text AS balance FROM casino_users WHERE telegram_id=$1 FOR UPDATE',[target]);
    if(!q.rowCount)throw Error('Игрок не найден.');
-   if(q.rows[0].balance!=='6000000000')throw Error('Баланс игрока уже изменился. Обнуление отменено.');
+   if(q.rows[0].balance!==expected)throw Error('Баланс игрока изменился. Обнуление отменено.');
    await c.query('UPDATE casino_users SET balance=0 WHERE telegram_id=$1',[target]);
-   await c.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,-6000000000,'admin_balance_reset')",[target]);
+   await c.query("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES($1,$2,'admin_balance_reset')",[target,(-expectedAmount).toString()]);
    await c.query('COMMIT');
-   return send(res,200,{ok:true,telegramId:target,username:q.rows[0].username,previousBalance:'6000000000',balance:'0'});
+   return send(res,200,{ok:true,telegramId:target,username:q.rows[0].username,previousBalance:expected,balance:'0'});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  if(url.pathname==='/api/profile'&&m==='GET'){const q=await pool.query('SELECT balance,selected_server FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{user:{id:u.id,first_name:u.first_name,last_name:u.last_name,username:u.username,photo_url:u.photo_url},balance:Number(q.rows[0]?.balance||0),serverId:q.rows[0]?.selected_server||null});}
