@@ -1341,9 +1341,9 @@ async def admin_minapp_promo(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
     if len(context.args) < 2:
         await update.effective_message.reply_text(
-            "Формат: /minipromo КОД TELEGRAM_ID_ВЛАДЕЛЬЦА [ЛИМИТ]\n"
+            "Формат: /minipromo КОД TELEGRAM_ID_ВЛАДЕЛЬЦА [ЛИМИТ] [НАГРАДА]\n"
             "Пример: /minipromo BASHKORT 8212128173 0\n"
-            "Награда владельцу — 5000 ₽, активировавшему — 3000 ₽. Лимит 0 — без ограничений."
+            "По умолчанию активировавшему — 3000 ₽. Можно указать награду последним аргументом. Лимит 0 — без ограничений."
         )
         return
     code=context.args[0].strip().upper()
@@ -1360,7 +1360,7 @@ async def admin_minapp_promo(update: Update, context: ContextTypes.DEFAULT_TYPE)
         conn=psycopg2.connect(database_url,sslmode="require")
         cur=conn.cursor()
         cur.execute("INSERT INTO casino_users(telegram_id,username) VALUES(%s,%s) ON CONFLICT(telegram_id) DO NOTHING",(int(owner_id),"Владелец промокода"))
-        cur.execute("INSERT INTO miniapp_promo_codes(code,reward,max_uses,owner_id) VALUES(%s,3000,%s,%s)",(code,max_uses,int(owner_id)))
+        cur.execute("INSERT INTO miniapp_promo_codes(code,reward,max_uses,owner_id) VALUES(%s,%s,%s,%s)",(code,reward,max_uses,int(owner_id)))
         conn.commit();cur.close();conn.close()
         await update.effective_message.reply_text(
             f"✅ Персональный промокод {code} создан в Mini App!\n"
