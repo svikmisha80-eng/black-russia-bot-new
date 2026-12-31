@@ -73,7 +73,7 @@ async function api(req,res,url){
  if(url.pathname==='/api/admin/balances/reset'&&m==='POST'){
   if(!process.env.ADMIN_ID||String(u.id)!==String(process.env.ADMIN_ID))return send(res,403,{error:'Доступ только администратору.'});
   const body=await readBody(req),target=String(body.telegramId||'').trim();
-  if(!/^\\d{1,20}$/.test(target)||body.expectedBalance!=='6000000000'||body.confirm!=='RESET_6000000000')return send(res,400,{error:'Подтверждение не прошло. Обнуление разрешено только для баланса ровно 6 000 000 000 ₽.'});
+  if(!/^\d{1,20}$/.test(target)||body.expectedBalance!=='6000000000'||body.confirm!=='RESET_6000000000')return send(res,400,{error:'Подтверждение не прошло. Обнуление разрешено только для баланса ровно 6 000 000 000 ₽.'});
   const c=await pool.connect();try{
    await c.query('BEGIN');
    const q=await c.query('SELECT telegram_id::text AS telegram_id,username,balance::text AS balance FROM casino_users WHERE telegram_id=$1 FOR UPDATE',[target]);
