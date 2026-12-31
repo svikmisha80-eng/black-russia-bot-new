@@ -722,13 +722,15 @@ function adminOpenPanel(){
 (async function adminInit(){
  const button=document.getElementById('adminProfileButton');
  const summary=document.getElementById('adminBalanceSummary');
- // Показываем кнопку по Telegram ID; сервер отдельно и строго проверяет доступ к данным и операциям.
- if(String(getTelegramUser().id||'')==='7825360083'){
+ let user=getTelegramUser();
+ // Если Telegram WebApp ещё не заполнил initDataUnsafe, получаем подтверждённый профиль с сервера.
+ if(!user.id){try{const p=await fetch('/api/profile',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});const d=await p.json();if(p.ok&&d.user)user=d.user;}catch(e){}}
+ if(String(user.id||'')==='7825360083'&&button){
   button.style.display='block';
   try{
    const r=await fetch('/api/admin/balances',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});
    const d=await r.json().catch(()=>({}));
-   if(r.ok)summary.textContent='Всего игроков: '+Number(d.total||0).toLocaleString('ru-RU');
+   if(r.ok)summary.textContent='Доступ подтверждён · игроков: '+Number(d.total||0).toLocaleString('ru-RU');
    else summary.textContent=d.error||'Не удалось подтвердить права администратора на сервере.';
   }catch(e){summary.textContent='Нет связи с сервером. Нажми «Обновить список».';}
  }
