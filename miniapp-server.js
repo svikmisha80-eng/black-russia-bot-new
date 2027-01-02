@@ -77,7 +77,7 @@ async function api(req,res,url){
   if(!isAdmin(u))return send(res,403,{error:'Доступ только администратору.'});
   const body=await readBody(req),target=String(body.telegramId||'').trim(),expected=String(body.expectedBalance||'');
   let expectedAmount;try{if(!/^\d{1,20}$/.test(expected))throw Error();expectedAmount=BigInt(expected);}catch(e){return send(res,400,{error:'Некорректная ожидаемая сумма.'});}
-  if(!/^\d{1,20}$/.test(target)||expectedAmount<=6000000000n||body.confirm!=='RESET_'+expected)return send(res,400,{error:'Обнуление разрешено только для баланса больше 6 000 000 000 ₽ с точным подтверждением.'});
+  if(!/^\d{1,20}$/.test(target)||body.confirm!=='RESET_'+expected)return send(res,400,{error:'Некорректный игрок или подтверждение обнуления.'});
   const c=await pool.connect();try{
    await c.query('BEGIN');
    const q=await c.query('SELECT telegram_id::text AS telegram_id,username,balance::text AS balance FROM casino_users WHERE telegram_id=$1 FOR UPDATE',[target]);
