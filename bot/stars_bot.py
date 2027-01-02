@@ -84,7 +84,8 @@ def credit_referral(user_id):
 def ensure_user(user):
     conn = db()
     row = conn.execute("SELECT user_id FROM users WHERE user_id=?", (user.id,)).fetchone()
-    if not row:
+    created = not bool(row)
+    if created:
         conn.execute("INSERT INTO users(user_id, username, joined_at) VALUES(?,?,?)",
                      (user.id, user.username or user.full_name, datetime.utcnow().isoformat()))
         conn.commit()
@@ -92,6 +93,7 @@ def ensure_user(user):
         conn.execute("UPDATE users SET username=? WHERE user_id=?", (user.username or user.full_name, user.id))
         conn.commit()
     conn.close()
+    return created
 
 async def get_bot_membership(context, chat_id):
     """Проверяет статус бота; при ошибке getChatMember использует список администраторов."""
@@ -167,9 +169,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except Exception:
             pass
     user = update.effective_user
-    ensure_user(user)
+    newly_registered = ensure_user(user)
     conn = db()
-    if context.args and context.args[0].startswith("ref"):
+    if newly_registered and context.args and context.args[0].startswith("ref"):
         try:
             referrer = int(context.args[0][3:])
             existing = conn.execute("SELECT referrer FROM users WHERE user_id=?", (user.id,)).fetchone()
