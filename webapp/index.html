@@ -435,6 +435,38 @@ body:after{animation:none!important;background-position:0 0!important}
 .royal-note{margin-top:9px;color:#817687;font-size:9px}
 @media(max-width:360px){.royal-slots .royal-topbar{grid-template-columns:75px 1fr 34px;padding:0 8px}.royal-brand b{font-size:12px}.royal-brand-crown{font-size:25px}.royal-wallet{height:82px}.royal-machine .slot-reel{min-height:98px}.royal-bet{padding:9px 7px}.royal-bet-row button{width:32px;height:32px;flex-basis:32px}.royal-slots .slots-spin-btn span{font-size:12px}}
 
+
+/* Empire Swarovski public chat — Purple Diamond lounge */
+#chatPage{position:relative}
+#chatPage .chat-banner{position:relative;isolation:isolate;overflow:hidden;padding:23px 17px 20px;margin:10px 0 14px;border:1px solid #a88aff88;border-radius:22px;background:radial-gradient(ellipse at 88% 8%,#bd8cff55,transparent 36%),radial-gradient(ellipse at 8% 100%,#5635a855,transparent 48%),linear-gradient(145deg,#24143f 0%,#17112c 52%,#0d1021 100%);box-shadow:0 16px 38px #080313aa,inset 0 1px #ffffff24}
+#chatPage .chat-banner:before{content:"";position:absolute;z-index:-1;width:180px;height:180px;right:-62px;top:-85px;border:1px solid #d5c0ff55;border-radius:50%;box-shadow:0 0 0 17px #b58aff0c,0 0 0 36px #b58aff08,0 0 45px #a77aff25;pointer-events:none}
+#chatPage .chat-banner:after{content:"✦";position:absolute;right:17px;bottom:2px;color:#d6c3ff18;font-size:92px;line-height:1;pointer-events:none}
+#chatPage .chat-banner small{color:#c6a9ff;letter-spacing:2.4px;font-size:9px}
+#chatPage .chat-banner b{position:relative;margin:10px 0 7px;font-size:clamp(21px,6vw,27px);font-weight:1000;letter-spacing:.7px;color:#fff;text-shadow:0 0 18px #b38aff66}
+#chatPage .chat-banner span{position:relative;color:#c0b5d9;font-size:11px}
+#chatPage .chat-online{gap:9px;padding:8px 5px 13px;color:#b9abd8;font-size:10px;letter-spacing:.2px}
+#chatPage .chat-live-dot{background:#a98aff;box-shadow:0 0 7px #b18cff,0 0 15px #8e5cff;animation:chatLivePulse 1.8s ease-in-out infinite}
+#chatPage .chat-messages{height:min(51vh,470px);min-height:270px;padding:13px 10px;border:1px solid #9a7be94d;border-radius:19px;background:radial-gradient(ellipse at 50% 0%,#553b8422,transparent 55%),linear-gradient(180deg,#100d20,#0c1020 70%,#111027);box-shadow:inset 0 2px 22px #0008,0 10px 25px #0004;scrollbar-width:thin;scrollbar-color:#7254a8 #141025}
+#chatPage .chat-message{position:relative;max-width:89%;padding:10px 12px;border:1px solid #a58ad52b;border-radius:15px 15px 15px 5px;background:linear-gradient(145deg,#29213f,#1a1a31);box-shadow:0 5px 15px #0004,inset 0 1px #ffffff0b;animation:chatMessageIn .22s ease-out both}
+#chatPage .chat-message.mine{align-self:flex-end;background:linear-gradient(135deg,#543b82,#302451 70%,#211b3c);border-color:#c3a2ff70;border-radius:15px 15px 5px 15px;box-shadow:0 5px 17px #08031388,0 0 14px #9a70e51c,inset 0 1px #ffffff20}
+#chatPage .chat-message-head{gap:9px;margin-bottom:5px}
+#chatPage .chat-message-head b{font-size:10px;color:#d9bdff;letter-spacing:.2px}
+#chatPage .chat-message.mine .chat-message-head b{color:#f0dcff}
+#chatPage .chat-message-head time{margin-left:auto;color:#9b8cb8;font-variant-numeric:tabular-nums}
+#chatPage .chat-message-text{font-size:13px;line-height:1.48;color:#f5f0ff}
+#chatPage .chat-empty{color:#a89abc;line-height:1.6}
+#chatPage .chat-compose{position:relative;gap:8px;margin-top:12px;padding:7px;border:1px solid #a88aff77;border-radius:17px;background:linear-gradient(135deg,#211735,#111426);box-shadow:0 8px 22px #0005,inset 0 1px #ffffff12}
+#chatPage .chat-compose:focus-within{border-color:#c7a6ff;box-shadow:0 0 0 3px #a77aff20,0 8px 24px #0006}
+#chatPage .chat-compose input{padding:10px 9px;color:#fff}
+#chatPage .chat-compose input::placeholder{color:#9385ae}
+#chatPage .chat-compose button{flex:0 0 43px;width:43px;height:42px;border:1px solid #d9c2ff;border-radius:13px;background:linear-gradient(145deg,#d9c3ff,#9d75e9 55%,#6746a8);color:#171027;font-size:20px;box-shadow:0 4px 13px #9c70e955,inset 0 1px #fff9;transition:transform .15s,filter .15s}
+#chatPage .chat-compose button:active{transform:scale(.92);filter:brightness(1.15)}
+#chatPage .chat-compose button:disabled{opacity:.55;box-shadow:none}
+#chatPage .chat-hint{padding:9px 5px;color:#8f82aa;letter-spacing:.2px}
+@keyframes chatLivePulse{0%,100%{opacity:.75;box-shadow:0 0 6px #b18cff}50%{opacity:1;box-shadow:0 0 8px #b18cff,0 0 17px #8e5cff}}
+@keyframes chatMessageIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#chatPage .chat-live-dot,#chatPage .chat-message{animation:none}}
+
 </style><style>
 /* EMPIRE SWAROVSKI — premium visual pass */
 :root{--gold:#f2c65d;--gold-bright:#ffe6a0;--panel-glass:rgba(28,36,45,.78)}
