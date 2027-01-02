@@ -9,7 +9,7 @@ import psycopg2
 from urllib.parse import quote
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo, MenuButtonWebApp, ReplyKeyboardRemove
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, InputMediaPhoto, InputMediaVideo, WebAppInfo, MenuButtonDefault, MenuButtonWebApp, ReplyKeyboardRemove
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
 TOKEN = os.getenv("BOT_TOKEN")
@@ -1311,7 +1311,7 @@ async def post_init(app):
     me = await app.bot.get_me()
     log.info("Black Russia Stars started as @%s", me.username)
     try:
-        await app.bot.set_chat_menu_button(menu_button=MenuButtonWebApp())
+        await app.bot.set_chat_menu_button(menu_button=MenuButtonDefault())
         log.info("Telegram chat menu button reset to default")
     except Exception:
         log.exception("Could not reset Telegram chat menu button")
