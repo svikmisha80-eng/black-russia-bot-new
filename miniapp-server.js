@@ -121,8 +121,18 @@ async function api(req,res,url){
  }
  if(url.pathname==='/api/profile/server'&&m==='GET'){const q=await pool.query('SELECT selected_server FROM casino_users WHERE telegram_id=$1',[u.id]);return send(res,200,{serverId:q.rows[0]?.selected_server||null});}
  if(url.pathname==='/api/profile/server'&&m==='POST'){const body=await readBody(req),serverId=Number(body.serverId);if(!Number.isInteger(serverId)||serverId<1||serverId>94)return send(res,400,{error:'Выбери сервер из списка Black Russia.'});await pool.query('UPDATE casino_users SET selected_server=$1 WHERE telegram_id=$2',[serverId,u.id]);return send(res,200,{ok:true,serverId});}
- if(url.pathname==='/api/leaderboard/sync'&&m==='POST'){const c=await pool.connect();try{await c.query('BEGIN');const wallet=await c.query('SELECT balance FROM casino_users WHERE telegram_id=$1',[u.id]);const capital=Number(wallet.rows[0]?.balance||0);const q=await c.query('SELECT 1 FROM empire_leaderboard WHERE telegram_id=$1 FOR UPDATE',[u.id]);if(!q.rowCount)await c.query('INSERT INTO empire_leaderboard(telegram_id,username,capital,level,assets) VALUES($1,$2,$3,1,0)',[u.id,u.name,capital]);else await c.query('UPDATE empire_leaderboard SET username=$2,capital=$3,updated_at=NOW() WHERE telegram_id=$1',[u.id,u.name,capital]);await c.query('COMMIT');return send(res,200,{ok:true,capital,source:'server_casino_wallet'});}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
- if(url.pathname==='/api/leaderboard'&&m==='GET'){const q=await pool.query('SELECT cu.telegram_id::text AS id,cu.username AS name,cu.balance AS capital,COALESCE(el.level,1) AS level,COALESCE(el.assets,0) AS assets FROM casino_users cu LEFT JOIN empire_leaderboard el ON el.telegram_id=cu.telegram_id ORDER BY cu.balance DESC,cu.created_at ASC LIMIT 100');return send(res,200,{players:q.rows.map(x=>({id:x.id,name:x.name,capital:Number(x.capital),level:Number(x.level||1),assets:Number(x.assets||0),me:x.id===u.id}))});}
+ if(url.pathname==='/api/leaderboard/sync'&&m==='POST'){
+  const body=await readBody(req);
+  const raw=Number(body.capital);
+  if(!Number.isSafeInteger(raw)||raw<0||raw>9000000000000000)return send(res,400,{error:'Некорректный капитал.'});
+  const capital=raw,level=Math.max(1,Math.min(999,Math.floor(Number(body.level)||1))),assets=Math.max(0,Math.min(10000,Math.floor(Number(body.assets)||0)));
+  await pool.query('INSERT INTO empire_leaderboard(telegram_id,username,capital,level,assets,updated_at) VALUES($1,$2,$3,$4,$5,NOW()) ON CONFLICT(telegram_id) DO UPDATE SET username=EXCLUDED.username,capital=EXCLUDED.capital,level=EXCLUDED.level,assets=EXCLUDED.assets,updated_at=NOW()',[u.id,u.name,capital,level,assets]);
+  return send(res,200,{ok:true,capital,source:'main_page_capital'});
+ }
+ if(url.pathname==='/api/leaderboard'&&m==='GET'){
+  const q=await pool.query('SELECT el.telegram_id::text AS id,COALESCE(cu.username,el.username) AS name,el.capital,COALESCE(el.level,1) AS level,COALESCE(el.assets,0) AS assets FROM empire_leaderboard el LEFT JOIN casino_users cu ON cu.telegram_id=el.telegram_id ORDER BY el.capital DESC,el.updated_at ASC LIMIT 100');
+  return send(res,200,{players:q.rows.map(x=>({id:x.id,name:x.name,capital:Number(x.capital),level:Number(x.level||1),assets:Number(x.assets||0),me:x.id===u.id}))});
+ }
 
  if(url.pathname==='/api/chat/messages'&&m==='GET'){
   const after=url.searchParams.get('after');
