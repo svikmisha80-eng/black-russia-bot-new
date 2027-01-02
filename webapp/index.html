@@ -613,7 +613,7 @@ async function placeRouletteBet(){
 }
 
 let slotsBusy=false;
-function openCasinoSlots(){document.getElementById('casinoCatalog').style.display='none';document.getElementById('casinoDiceGame').style.display='none';document.getElementById('casinoRoulette').style.display='none';document.getElementById('casinoRocket').style.display='none';const screen=document.getElementById('casinoSlots');screen.style.display='';updateSlotsBalance(casinoBalance);requestAnimationFrame(()=>screen.scrollIntoView({block:'start',behavior:'smooth'}))}
+function openCasinoSlots(){const ids=['casinoCatalog','casinoDiceGame','casinoRoulette','casinoRocket'];ids.forEach(id=>{const el=document.getElementById(id);if(el)el.style.setProperty('display','none','important')});const screen=document.getElementById('casinoSlots');if(!screen){toast('Экран слотов не найден. Обнови Mini App.');return}screen.hidden=false;screen.style.setProperty('display','block','important');screen.style.setProperty('visibility','visible','important');screen.style.setProperty('opacity','1','important');screen.scrollIntoView({block:'start',behavior:'smooth'});updateSlotsBalance(casinoBalance)}
 function backFromSlots(){if(slotsBusy)return;document.getElementById('casinoSlots').style.display='none';showCasinoCatalog()}
 function updateSlotsBalance(v){const el=document.getElementById('slotsBalance');if(el)el.textContent=Number(v).toLocaleString('ru-RU')+' ₽'}
 async function spinCasinoSlots(){
