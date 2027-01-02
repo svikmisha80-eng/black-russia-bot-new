@@ -156,7 +156,7 @@ async function api(req,res,url){
   const body=await readBody(req),amount=Math.floor(Number(body.amount)),direction=String(body.direction||'');
   if(!Number.isSafeInteger(amount)||amount<100||amount>100000000)return send(res,400,{error:'Сумма перевода должна быть от 100 до 100 000 000 ₽.'});
   if(direction!=='toCasino'&&direction!=='toMain')return send(res,400,{error:'Выбери направление перевода.'});
-  if(direction==='toCasino')return send(res,409,{error:'Пополнение казино временно отключено: основной баланс хранится на устройстве и не может быть безопасно проверен сервером.'});
+
   const fee=Math.ceil(amount*0.03),received=amount-fee;
   if(received<1)return send(res,400,{error:'Сумма слишком мала.'});
   const c=await pool.connect();try{await c.query('BEGIN');const b=await c.query('SELECT balance FROM casino_users WHERE telegram_id=$1 FOR UPDATE',[u.id]);const current=Number(b.rows[0].balance);
