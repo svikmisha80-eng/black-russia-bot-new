@@ -38,6 +38,8 @@ def db():
         conn.execute("ALTER TABLE giveaways ADD COLUMN target_participants INTEGER")
     if "captcha_enabled" not in giveaway_columns_initial:
         conn.execute("ALTER TABLE giveaways ADD COLUMN captcha_enabled INTEGER NOT NULL DEFAULT 0")
+    if "required_invites" not in giveaway_columns_initial:
+        conn.execute("ALTER TABLE giveaways ADD COLUMN required_invites INTEGER NOT NULL DEFAULT 0")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_channels (giveaway_id INTEGER NOT NULL, channel TEXT NOT NULL, UNIQUE(giveaway_id, channel))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS saved_channels (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, channel TEXT NOT NULL, title TEXT NOT NULL, UNIQUE(user_id, channel))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS giveaway_entries (giveaway_id INTEGER NOT NULL, user_id INTEGER NOT NULL, UNIQUE(giveaway_id, user_id))""")
@@ -236,7 +238,7 @@ async def process_giveaway_join(q, context, user, lot_id):
 
     conn = db()
     channels = conn.execute("SELECT channel FROM giveaway_channels WHERE giveaway_id=?", (lot_id,)).fetchall()
-    lot = conn.execute("SELECT captcha_enabled FROM giveaways WHERE id=? AND active=1", (lot_id,)).fetchone()
+    lot = conn.execute("SELECT captcha_enabled, required_invites FROM giveaways WHERE id=? AND active=1", (lot_id,)).fetchone()
     conn.close()
     if not lot:
         await send_private("Конкурс завершён или не найден.")
@@ -259,6 +261,28 @@ async def process_giveaway_join(q, context, user, lot_id):
         buttons.append([InlineKeyboardButton("🔄 Проверить и участвовать", callback_data=f"lot_join_{lot_id}")])
         await send_private("Для участия подпишись на все каналы конкурса:", reply_markup=InlineKeyboardMarkup(buttons))
         return
+    required_invites = max(0, int(lot[1] or 0))
+    if required_invites:
+        conn = db()
+        referral_row = conn.execute("SELECT invited FROM users WHERE user_id=?", (user.id,)).fetchone()
+        invited_count = int(referral_row[0]) if referral_row else 0
+        conn.close()
+        if invited_count < required_invites:
+            bot_username = (await context.bot.get_me()).username
+            referral_link = f"https://t.me/{bot_username}?start=ref{user.id}"
+            invite_text = "Присоединяйся к конкурсу Black Russia Stars! Открой бота по ссылке и подпишись на обязательные каналы."
+            share_url = f"https://t.me/share/url?url={quote(referral_link, safe='')}&text={quote(invite_text, safe='')}"
+            kb = InlineKeyboardMarkup([
+                [InlineKeyboardButton("👥 Пригласить друга", url=share_url)],
+                [InlineKeyboardButton("🔄 Проверить приглашение", callback_data=f"lot_join_{lot_id}")]
+            ])
+            await send_private(
+                f"⛔ Для участия нужно пригласить минимум {required_invites} нового человека.\n\n"
+                f"Подтверждено приглашений: {invited_count}/{required_invites}.\n"
+                "Друг должен открыть бота по твоей ссылке и выполнить обязательную подписку. После этого нажми «Проверить приглашение».\n\n"
+                f"Твоя ссылка: {referral_link}", reply_markup=kb
+            )
+            return
     conn = db()
     cur = conn.execute("INSERT OR IGNORE INTO giveaway_entries(giveaway_id,user_id) VALUES(?,?)", (lot_id, user.id))
     added = cur.rowcount > 0
@@ -631,6 +655,7 @@ async def show_contest_review(message, context):
         f"📢 Канал: <b>{html.escape(pending['publish'])}</b>" + publish_line +
         f"\n\n{end_line}" +
         f"\n\n📩 Количество победителей: {pending['winners']}" +
+        "\n\n👥 <b>Обязательное условие: пригласить минимум 1 нового человека через персональную ссылку бота.</b>" +
         f"\n\n🧃 <b>Кнопка участия: {placement_label}.</b> Поменять место кнопки можно кнопкой «Расположение кнопки» ниже." +
         f"\n\n🛡 Капча: {'включена' if captcha else 'выключена'}"
     )
@@ -957,6 +982,12 @@ async def finish_contest_content(update, context, post_text, media):
 
 async def publish_contest_post(context, publish, post, lot_id, button_text, placement):
     body, media = post.get("text", ""), post.get("media", [])
+    conn = db()
+    requirement = conn.execute("SELECT required_invites FROM giveaways WHERE id=?", (lot_id,)).fetchone()
+    conn.close()
+    required_invites = max(0, int(requirement[0] or 0)) if requirement else 0
+    if required_invites:
+        body = (body + f"\n\n👥 Для участия обязательно пригласи {required_invites} нового друга через бота.").strip()
     keyboard = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, callback_data=f"lot_join_{lot_id}")]])
     attached = placement == "classic" and len(media) <= 1
     if not media:
@@ -992,12 +1023,12 @@ async def finalize_contest(update, context, pending, placement):
     try:
         conn = db()
         cur = conn.execute(
-            "INSERT INTO giveaways(title,prize,winners,channel,created_at,creator_id,end_at,target_participants,captcha_enabled) VALUES(?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO giveaways(title,prize,winners,channel,created_at,creator_id,end_at,target_participants,captcha_enabled,required_invites) VALUES(?,?,?,?,?,?,?,?,?,?)",
             (pending["title"], pending["prize"], pending["winners"], pending["publish"],
              datetime.utcnow().isoformat(), update.effective_user.id,
              context.user_data.get("contest_end_at"),
              context.user_data.get("contest_target_participants"),
-             int(bool(context.user_data.get("contest_captcha_enabled", False))))
+             int(bool(context.user_data.get("contest_captcha_enabled", False))), 1)
         )
         lot_id = cur.lastrowid
         for ch in pending["checks"].split(","):
@@ -1098,14 +1129,14 @@ async def finish_giveaway(app, lot_id):
     lock = locks.setdefault(lot_id, asyncio.Lock())
     async with lock:
         conn = db()
-        lot = conn.execute("SELECT title, prize, winners, channel, active FROM giveaways WHERE id=?", (lot_id,)).fetchone()
+        lot = conn.execute("SELECT title, prize, winners, channel, active, required_invites FROM giveaways WHERE id=?", (lot_id,)).fetchone()
         if not lot or not lot[4]:
             conn.close()
             return False
-        title, prize, winner_count, channel, _ = lot
+        title, prize, winner_count, channel, _, required_invites = lot
         participants = conn.execute(
-            "SELECT e.user_id, COALESCE(u.invited, 0) FROM giveaway_entries e LEFT JOIN users u ON u.user_id=e.user_id WHERE e.giveaway_id=?",
-            (lot_id,)
+            "SELECT e.user_id, COALESCE(u.invited, 0) FROM giveaway_entries e LEFT JOIN users u ON u.user_id=e.user_id WHERE e.giveaway_id=? AND COALESCE(u.invited, 0)>=?",
+            (lot_id, int(required_invites or 0))
         ).fetchall()
         # One base ticket plus one extra ticket for every two verified referrals.
         entries = [uid for uid, invited in participants for _ in range(1 + invited // 2)]
