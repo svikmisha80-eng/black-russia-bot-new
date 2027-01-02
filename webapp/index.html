@@ -777,8 +777,9 @@ window.adminOpenPanel = function(){
  const summary=document.getElementById('adminBalanceSummary');
  if(!button)return;
  const clientAdmin=String(getTelegramUser()?.id||'')==='7825360083';
- // Keep the entry point visible; the server still authorizes every admin request.
- button.style.display='block';
+ // Hide the admin entry point for every non-admin account.
+ button.style.display=clientAdmin?'block':'none';
+ if(!clientAdmin)return;
  try{
   const r=await fetch('/api/admin/balances',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});
   const d=await r.json().catch(()=>({}));
@@ -787,7 +788,7 @@ window.adminOpenPanel = function(){
   if(summary)summary.textContent='Доступ подтверждён · игроков: '+Number(d.total||0).toLocaleString('ru-RU');
  }catch(e){
   button.style.display='block';
-  if(summary)summary.textContent=clientAdmin?'Кнопка доступна · '+(e.message||'ошибка загрузки списка игроков'):'Проверка доступа выполняется при открытии панели.';
+  if(summary)summary.textContent='Кнопка доступна · '+(e.message||'ошибка загрузки списка игроков');
  }
 })();;
 </script>
