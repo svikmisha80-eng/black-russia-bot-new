@@ -770,7 +770,6 @@ async function loadLeaderboard(){
  const list=document.getElementById('leaderboardList');if(!list)return;
  list.innerHTML='<div class="leaderboard-loading">Обновляем таблицу лидеров…</div>';
  try{
-  const capital=calculatePlayerCapital();
   await syncPlayerLeaderboard(true);
   const response=await fetch('/api/leaderboard',{headers:{'X-Telegram-Init-Data':getTelegramInitData()}});
   const data=await response.json();if(!response.ok)throw Error(data.error||'Не удалось загрузить рейтинг');
@@ -782,7 +781,7 @@ function openLeaderboardPlayer(index){
  const p=window.leaderboardPlayers?.[Number(index)];if(!p)return;
  const modal=document.getElementById('leaderboardPlayerModal'),details=document.getElementById('leaderboardPlayerDetails');if(!modal||!details)return;
  details.replaceChildren();
- const rows=[['Ник',String(p.name||'Игрок')],['Место в топе','#'+(Number(index)+1)],['Капитал',Number(p.capital||0).toLocaleString('ru-RU')+' ₽'],['Уровень',String(Number(p.level||1))],['Активы',String(Number(p.assets||0))]];
+ const rows=[['Ник',String(p.name||'Игрок')],['Место в топе','#'+(Number(index)+1)],['Баланс',Number(p.capital||0).toLocaleString('ru-RU')+' ₽'],['Уровень',String(Number(p.level||1))],['Активы',String(Number(p.assets||0))]];
  rows.forEach(([label,value])=>{const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #ffffff18';const a=document.createElement('span');a.style.color='#aab2bd';a.textContent=label;const b=document.createElement('b');b.style.textAlign='right';b.textContent=value;row.append(a,b);details.append(row)});
  modal.style.display='block';modal.scrollIntoView({behavior:'smooth',block:'center'});
 }
