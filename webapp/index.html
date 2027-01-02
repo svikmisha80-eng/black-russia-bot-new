@@ -730,18 +730,16 @@ async function adminLoadBalances(){
    const id=document.createElement('small');id.style.cssText='display:block;color:#8f9cad;font-size:10px';id.textContent='ID: '+p.telegram_id;
    const balance=document.createElement('strong');balance.style.cssText='color:#f0c65c;font-size:13px;white-space:nowrap';balance.textContent=Number(p.balance).toLocaleString('ru-RU')+' ₽';
    info.append(name,id);row.append(info,balance);
-   if(BigInt(String(p.balance||'0'))>6000000000n){
-    const reset=document.createElement('button');reset.type='button';reset.textContent='ОБНУЛИТЬ ЭТОГО ИГРОКА';reset.style.cssText='grid-column:1/-1;padding:10px;border:1px solid #b94d4d;border-radius:9px;background:#4a1717;color:#fff;font-weight:900';
-    reset.onclick=()=>adminResetBalance(String(p.telegram_id),String(p.username||'Игрок'),String(p.balance));
-    row.append(reset);
-   }
+   const reset=document.createElement('button');reset.type='button';reset.textContent='ОБНУЛИТЬ БАЛАНС';reset.style.cssText='grid-column:1/-1;padding:10px;border:1px solid #b94d4d;border-radius:9px;background:#4a1717;color:#fff;font-weight:900';
+   reset.onclick=()=>adminResetBalance(String(p.telegram_id),String(p.username||'Игрок'),String(p.balance));
+   row.append(reset);
    box.append(row);
   });
   if(!d.players?.length)box.textContent='Игроков пока нет.';
  }catch(e){box.textContent=e.message||'Ошибка загрузки';summary.textContent='Не удалось получить балансы.';}
 }
 async function adminResetBalance(telegramId,username,expectedBalance){
- if(!confirm('Обнулить баланс игрока '+username+' (ID '+telegramId+')?\nБудет изменён только этот аккаунт, если его текущий баланс всё ещё совпадает с указанной суммой и превышает 6 000 000 000 ₽.'))return;
+ if(!confirm('Обнулить баланс игрока '+username+' (ID '+telegramId+')?\nБудет обнулён только баланс. Аккаунт и история игрока сохранятся.'))return;
  try{
   const r=await fetch('/api/admin/balances/reset',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':getTelegramInitData()},body:JSON.stringify({telegramId,expectedBalance,confirm:'RESET_'+expectedBalance})});
   const d=await r.json();if(!r.ok)throw Error(d.error||'Не удалось обнулить баланс.');
@@ -758,18 +756,17 @@ function adminOpenPanel(){
 (async function adminInit(){
  const button=document.getElementById('adminProfileButton');
  const summary=document.getElementById('adminBalanceSummary');
- let user=getTelegramUser();
- // Если Telegram WebApp ещё не заполнил initDataUnsafe, получаем подтверждённый профиль с сервера.
- if(!user.id){try{const p=await fetch('/api/profile',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});const d=await p.json();if(p.ok&&d.user)user=d.user;}catch(e){}}
- if(String(user.id||'')==='7825360083'&&button){
+ if(!button)return;
+ try{
+  const r=await fetch('/api/admin/balances',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.error||'Доступ только администратору.');
   button.style.display='block';
-  try{
-   const r=await fetch('/api/admin/balances',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});
-   const d=await r.json().catch(()=>({}));
-   if(r.ok)summary.textContent='Доступ подтверждён · игроков: '+Number(d.total||0).toLocaleString('ru-RU');
-   else summary.textContent=d.error||'Не удалось подтвердить права администратора на сервере.';
-  }catch(e){summary.textContent='Нет связи с сервером. Нажми «Обновить список».';}
+  if(summary)summary.textContent='Доступ подтверждён · игроков: '+Number(d.total||0).toLocaleString('ru-RU');
+ }catch(e){
+  button.style.display='none';
+  if(summary)summary.textContent='Администраторский доступ не подтверждён.';
  }
-})();
+})();;
 </script>
 </body></html>
