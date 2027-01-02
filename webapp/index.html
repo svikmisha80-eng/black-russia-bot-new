@@ -746,20 +746,6 @@ async function adminResetBalance(telegramId,username,expectedBalance){
   toast('Баланс игрока обнулён.');await adminLoadBalances();
  }catch(e){toast(e.message||'Ошибка обнуления.');}
 }
-// Fallback for mobile WebViews: handle taps even when a decorative layer sits above the button.
-(function(){
- function openIfAdminButtonIsUnderTap(e){
-  var x=e.clientX,y=e.clientY;
-  if((x==null||y==null)&&e.changedTouches&&e.changedTouches[0]){x=e.changedTouches[0].clientX;y=e.changedTouches[0].clientY;}
-  if(x==null||y==null)return;
-  var stack=document.elementsFromPoint?document.elementsFromPoint(x,y):[];
-  if(stack.some(function(el){return el&&el.id==='adminProfileButton';})){
-   e.preventDefault();e.stopImmediatePropagation();window.adminOpenPanel();
-  }
- }
- document.addEventListener('click',openIfAdminButtonIsUnderTap,true);
- document.addEventListener('touchend',openIfAdminButtonIsUnderTap,{capture:true,passive:false});
-})();
 window.adminOpenPanel = function(){
  const panel=document.getElementById('adminBalancePanel');
  if(!panel){toast('Панель не найдена. Обнови Mini App.');return;}
@@ -768,6 +754,23 @@ window.adminOpenPanel = function(){
  panel.scrollIntoView({behavior:'smooth',block:'center'});
  adminLoadBalances();
 };
+// Bind directly to the real button after the opener exists; do not rely on hit-testing.
+(function bindAdminButton(){
+ const button=document.getElementById('adminProfileButton');
+ if(!button)return;
+ button.onclick=null;
+ button.addEventListener('click',function(event){
+  event.preventDefault();
+  event.stopPropagation();
+  window.adminOpenPanel();
+ },false);
+ button.addEventListener('pointerup',function(event){
+  if(event.pointerType==='touch'){
+   event.preventDefault();
+   window.adminOpenPanel();
+  }
+ },{passive:false});
+})();
 
 (async function adminInit(){
  const button=document.getElementById('adminProfileButton');
