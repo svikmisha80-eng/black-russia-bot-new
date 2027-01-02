@@ -757,6 +757,8 @@ function adminOpenPanel(){
  const button=document.getElementById('adminProfileButton');
  const summary=document.getElementById('adminBalanceSummary');
  if(!button)return;
+ const clientAdmin=String(getTelegramUser()?.id||'')==='7825360083';
+ if(clientAdmin)button.style.display='block';
  try{
   const r=await fetch('/api/admin/balances',{headers:{'X-Telegram-Init-Data':getTelegramInitData()},cache:'no-store'});
   const d=await r.json().catch(()=>({}));
@@ -764,8 +766,8 @@ function adminOpenPanel(){
   button.style.display='block';
   if(summary)summary.textContent='Доступ подтверждён · игроков: '+Number(d.total||0).toLocaleString('ru-RU');
  }catch(e){
-  button.style.display='none';
-  if(summary)summary.textContent='Администраторский доступ не подтверждён.';
+  if(!clientAdmin)button.style.display='none';
+  if(summary)summary.textContent=clientAdmin?'Кнопка доступна · '+(e.message||'ошибка загрузки списка игроков'):'Администраторский доступ не подтверждён.';
  }
 })();;
 </script>
