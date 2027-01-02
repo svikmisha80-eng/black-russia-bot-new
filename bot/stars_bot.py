@@ -1418,6 +1418,56 @@ async def admin_disable_promo(update: Update, context: ContextTypes.DEFAULT_TYPE
     conn.commit(); conn.close()
     await update.message.reply_text("✅ Промокод отключён." if cur.rowcount else "❌ Промокод не найден.")
 
+
+async def admin_reset_top1(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not ADMIN_ID or update.effective_user.id != ADMIN_ID:
+        await update.effective_message.reply_text("⛔ Команда доступна только администратору.")
+        return
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        await update.effective_message.reply_text("❌ Не настроен DATABASE_URL.")
+        return
+    confirm = len(context.args) == 1 and context.args[0].lower() == "confirm"
+    conn = None
+    try:
+        conn = psycopg2.connect(database_url, sslmode="require")
+        cur = conn.cursor()
+        cur.execute("SELECT telegram_id::text, COALESCE(username,'Игрок'), balance::text FROM casino_users ORDER BY balance DESC, telegram_id ASC LIMIT 1")
+        row = cur.fetchone()
+        if not row:
+            await update.effective_message.reply_text("В игре пока нет игроков.")
+            return
+        target_id, username, balance = row
+        if not confirm:
+            await update.effective_message.reply_text(
+                f"🏆 Сейчас на 1-м месте: {username}\\n🆔 ID: {target_id}\\n💰 Баланс: {balance} ₽\\n\\n"
+                "Чтобы обнулить только баланс этого игрока, отправь команду: /reset_top1 confirm"
+            )
+            return
+        cur.execute("BEGIN")
+        cur.execute("SELECT telegram_id::text, COALESCE(username,'Игрок'), balance::text FROM casino_users ORDER BY balance DESC, telegram_id ASC LIMIT 1 FOR UPDATE")
+        row = cur.fetchone()
+        if not row or row[0] != target_id or row[2] != balance:
+            conn.rollback()
+            await update.effective_message.reply_text("⚠️ Топ изменился. Повтори /reset_top1, чтобы проверить нового лидера.")
+            return
+        amount = int(balance)
+        if amount > 0:
+            cur.execute("UPDATE casino_users SET balance=0 WHERE telegram_id=%s", (target_id,))
+            cur.execute("INSERT INTO casino_transactions(telegram_id,amount,kind) VALUES(%s,%s,'admin_balance_reset')", (target_id, str(-amount)))
+        conn.commit()
+        await update.effective_message.reply_text(
+            f"✅ Баланс игрока на 1-м месте обнулён.\\n👤 {username}\\n🆔 ID: {target_id}\\n💰 Было: {balance} ₽\\n💰 Стало: 0 ₽"
+        )
+    except Exception:
+        if conn:
+            conn.rollback()
+        log.exception("Admin top-1 balance reset failed")
+        await update.effective_message.reply_text("❌ Не удалось обнулить баланс. Проверь подключение к базе Mini App.")
+    finally:
+        if conn:
+            conn.close()
+
 def main():
     if not TOKEN:
         raise RuntimeError("Set BOT_TOKEN in Railway Variables")
@@ -1427,6 +1477,7 @@ def main():
     app.add_handler(CommandHandler("promocreate", admin_create_promo))
     app.add_handler(CommandHandler("minipromo", admin_minapp_promo))
     app.add_handler(CommandHandler("give", admin_give))
+    app.add_handler(CommandHandler("reset_top1", admin_reset_top1))
     app.add_handler(CommandHandler("promodisable", admin_disable_promo))
     app.add_handler(CommandHandler("contest", admin_giveaway))
     app.add_handler(CommandHandler("draw", admin_draw))
